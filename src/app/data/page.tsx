@@ -1,0 +1,384 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { Trade, TradeFilters } from "@/lib/types";
+import { DAY_NAMES, FILTER_KEYS, MONTH_NAMES, applyFilters, dayOfWeek, isoWeek } from "@/lib/filters";
+import { fetchTrades } from "@/lib/client";
+import { TradeCard } from "@/components/TradeCard";
+import { TradeForm } from "@/components/TradeForm";
+
+export default function DataPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <DataView />
+    </Suspense>
+  );
+}
+
+function DataView() {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const [all, setAll] = useState<Trade[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Table on wide screens, cards on phones, until the user picks one explicitly.
+  const isWide = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => true,
+  );
+  const [viewChoice, setViewChoice] = useState<"table" | "cards" | null>(null);
+  const view = viewChoice ?? (isWide ? "table" : "cards");
+  const setView = setViewChoice;
+  // Filters open on desktop, collapsed on phones, until toggled.
+  const [filtersChoice, setFiltersChoice] = useState<boolean | null>(null);
+  const filtersOpen = filtersChoice ?? isWide;
+  const [editing, setEditing] = useState<Trade | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  // Filters live in the URL so a filtered view can be bookmarked / shared.
+  const filters = useMemo<TradeFilters>(() => {
+    const f: TradeFilters = {};
+    for (const k of FILTER_KEYS) {
+      const v = sp.get(k);
+      if (v) f[k] = v;
+    }
+    return f;
+  }, [sp]);
+
+  const setFilter = useCallback(
+    (k: keyof TradeFilters, v: string) => {
+      const next = new URLSearchParams(sp.toString());
+      if (v) next.set(k, v);
+      else next.delete(k);
+      router.replace(`/data?${next.toString()}`, { scroll: false });
+    },
+    [router, sp],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    fetchTrades()
+      .then((t) => alive && setAll(t))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const rows = useMemo(() => (all ? applyFilters(all, filters) : []), [all, filters]);
+
+  const years = useMemo(
+    () => Array.from(new Set((all ?? []).map((t) => t.tradeDate.slice(0, 4)))).sort().reverse(),
+    [all],
+  );
+
+  const stats = useMemo(() => {
+    const n = rows.length;
+    const tp = rows.filter((t) => t.result === "TP").length;
+    const sl = rows.filter((t) => t.result === "SL").length;
+    const be = rows.filter((t) => t.result === "BE").length;
+    const closed = tp + sl;
+    const winRate = closed ? Math.round((tp / closed) * 100) : null;
+    // Net R: TP = +rr, SL = -1, BE = 0 (approximation for quick reading)
+    const netR = rows.reduce((acc, t) => acc + (t.result === "TP" ? (t.rr ?? 0) : t.result === "SL" ? -1 : 0), 0);
+    return { n, tp, sl, be, winRate, netR };
+  }, [rows]);
+
+  const exportHref = (format: "csv" | "json") => {
+    const q = new URLSearchParams(sp.toString());
+    q.set("format", format);
+    return `/api/trades?${q.toString()}`;
+  };
+
+  const activeCount = Object.keys(filters).length;
+
+  async function onDelete(t: Trade) {
+    if (!confirm(`Delete trade on ${t.tradeDate}? This cannot be undone.`)) return;
+    const r = await fetch(`/api/trades/${t.id}?source=${t.source}`, { method: "DELETE" });
+    if (r.ok) setAll((p) => (p ?? []).filter((x) => x.id !== t.id));
+    else alert((await r.json()).error ?? "Delete failed");
+  }
+
+  function onSaved(t: Trade) {
+    setAll((p) => (p ?? []).map((x) => (x.id === t.id ? t : x)));
+    setEditing(null);
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Filters */}
+      <section className="card p-4">
+        <div className={`flex items-center justify-between ${filtersOpen ? "mb-3" : ""}`}>
+          <button
+            type="button"
+            className="flex items-center gap-2 text-sm font-semibold"
+            onClick={() => setFiltersChoice(!filtersOpen)}
+            aria-expanded={filtersOpen}
+          >
+            <span className={`inline-block text-xs text-muted transition-transform ${filtersOpen ? "rotate-90" : ""}`}>▶</span>
+            Filters
+            {activeCount > 0 && (
+              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{activeCount}</span>
+            )}
+          </button>
+          {activeCount > 0 && (
+            <button className="text-xs text-accent hover:underline" onClick={() => router.replace("/data")}>
+              Clear all
+            </button>
+          )}
+        </div>
+        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 ${filtersOpen ? "" : "hidden"}`}>
+          <div>
+            <label className="label">Year</label>
+            <select className="field" value={filters.year ?? ""} onChange={(e) => setFilter("year", e.target.value)}>
+              <option value="">All</option>
+              {years.map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Month</label>
+            <select className="field" value={filters.month ?? ""} onChange={(e) => setFilter("month", e.target.value)}>
+              <option value="">All</option>
+              {MONTH_NAMES.map((m, i) => (
+                <option key={m} value={i + 1}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">ISO week</label>
+            <input type="number" min={1} max={53} className="field" placeholder="1–53" value={filters.week ?? ""} onChange={(e) => setFilter("week", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Day</label>
+            <select className="field" value={filters.day ?? ""} onChange={(e) => setFilter("day", e.target.value)}>
+              <option value="">All</option>
+              {[...DAY_NAMES.slice(1), DAY_NAMES[0]].map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Entry from</label>
+            <input type="time" className="field" value={filters.timeFrom ?? ""} onChange={(e) => setFilter("timeFrom", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Entry to</label>
+            <input type="time" className="field" value={filters.timeTo ?? ""} onChange={(e) => setFilter("timeTo", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Exact date</label>
+            <input type="date" className="field" value={filters.date ?? ""} onChange={(e) => setFilter("date", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">From date</label>
+            <input type="date" className="field" value={filters.from ?? ""} onChange={(e) => setFilter("from", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">To date</label>
+            <input type="date" className="field" value={filters.to ?? ""} onChange={(e) => setFilter("to", e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Direction</label>
+            <select className="field" value={filters.direction ?? ""} onChange={(e) => setFilter("direction", e.target.value)}>
+              <option value="">All</option>
+              <option>Buy</option>
+              <option>Sell</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Result</label>
+            <select className="field" value={filters.result ?? ""} onChange={(e) => setFilter("result", e.target.value)}>
+              <option value="">All</option>
+              <option>TP</option>
+              <option>SL</option>
+              <option>BE</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Liquidity</label>
+            <select className="field" value={filters.liquidity ?? ""} onChange={(e) => setFilter("liquidity", e.target.value)}>
+              <option value="">All</option>
+              <option>Internal</option>
+              <option>External</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Convinced by</label>
+            <select className="field" value={filters.conviction ?? ""} onChange={(e) => setFilter("conviction", e.target.value)}>
+              <option value="">All</option>
+              <option>Myself</option>
+              <option>Market</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Bias</label>
+            <input className="field" placeholder="Bearish…" value={filters.bias ?? ""} onChange={(e) => setFilter("bias", e.target.value)} />
+          </div>
+          <div className="col-span-2 sm:col-span-3 lg:col-span-3">
+            <label className="label">Search any text</label>
+            <input className="field" placeholder="CHOCH, sweep, 1H zone…" value={filters.q ?? ""} onChange={(e) => setFilter("q", e.target.value)} />
+          </div>
+          <div className="col-span-2 sm:col-span-3 lg:col-span-3">
+            <label className="label">Mistake contains</label>
+            <input className="field" placeholder="RM, PF, Bias, EX…" value={filters.mistake ?? ""} onChange={(e) => setFilter("mistake", e.target.value)} />
+          </div>
+        </div>
+      </section>
+
+      {/* Summary + actions */}
+      <section className="space-y-3">
+        <div className="card grid grid-cols-3 divide-x divide-border text-sm sm:grid-cols-6">
+          <Stat label="Trades" value={stats.n} />
+          <Stat label="TP" value={stats.tp} cls="text-tp" />
+          <Stat label="SL" value={stats.sl} cls="text-sl" />
+          <Stat label="BE" value={stats.be} cls="text-be border-t border-border sm:border-t-0 border-l-0 sm:border-l" />
+          <Stat label="Win rate" value={stats.winRate == null ? "—" : `${stats.winRate}%`} cls="border-t border-border sm:border-t-0" />
+          <Stat
+            label="Net R"
+            value={stats.netR > 0 ? `+${stats.netR.toFixed(1)}` : stats.netR.toFixed(1)}
+            cls={`${stats.netR >= 0 ? "text-tp" : "text-sl"} border-t border-border sm:border-t-0`}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-hidden rounded-md border border-border text-xs">
+            {(["table", "cards"] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={`px-3 py-2 capitalize ${view === v ? "bg-accent-soft text-accent" : "bg-card text-muted"}`}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex gap-2">
+            <a className="btn-ghost" href={exportHref("csv")} download>
+              <span className="sm:hidden">CSV</span>
+              <span className="hidden sm:inline">Download CSV</span>
+            </a>
+            <a className="btn-ghost" href={exportHref("json")} download>
+              <span className="sm:hidden">JSON</span>
+              <span className="hidden sm:inline">Download JSON</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {error && <p className="card p-4 text-sm text-sl">{error}</p>}
+      {!error && all === null && <p className="text-sm text-muted">Loading…</p>}
+      {all && rows.length === 0 && <p className="card p-6 text-center text-sm text-muted">No trades match these filters.</p>}
+
+      {editing && (
+        <div className="card p-5">
+          <h2 className="mb-4 text-base font-semibold">Edit trade · {editing.tradeDate}</h2>
+          <TradeForm key={editing.id} initial={editing} onSaved={onSaved} onCancel={() => setEditing(null)} />
+        </div>
+      )}
+
+      {rows.length > 0 && view === "cards" && (
+        <div className="space-y-3">
+          {rows.map((t) => (
+            <TradeCard key={t.id} t={t} onEdit={setEditing} onDelete={onDelete} />
+          ))}
+        </div>
+      )}
+
+      {rows.length > 0 && view === "table" && (
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[1100px] text-left text-sm">
+            <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
+              <tr>
+                <Th>#</Th>
+                <Th>Date</Th>
+                <Th>Day</Th>
+                <Th>Wk</Th>
+                <Th>Time</Th>
+                <Th>Dir</Th>
+                <Th>Result</Th>
+                <Th>Liquidity</Th>
+                <Th>Convinced</Th>
+                <Th>R:R</Th>
+                <Th>Reached</Th>
+                <Th>Bias</Th>
+                <Th>SL place</Th>
+                <Th>Confirmation</Th>
+                <Th>Price action</Th>
+                <Th>Sweep</Th>
+                <Th>Extra conf.</Th>
+                <Th>Wrong</Th>
+                <Th>Zone</Th>
+                <Th>DB</Th>
+                <Th></Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border align-top">
+              {rows.map((t, i) => {
+                const open = expanded === t.id;
+                const cell = open ? "whitespace-pre-wrap" : "line-clamp-2";
+                return (
+                  <tr key={t.id} className="cursor-pointer hover:bg-background/60" onClick={() => setExpanded(open ? null : t.id)}>
+                    <Td className="text-muted">{String(rows.length - i).padStart(2, "0")}</Td>
+                    <Td className="font-mono whitespace-nowrap">{t.tradeDate}</Td>
+                    <Td>{dayOfWeek(t.tradeDate)}</Td>
+                    <Td>{isoWeek(t.tradeDate)}</Td>
+                    <Td className="font-mono whitespace-nowrap text-xs">
+                      {t.entryTime ?? "—"}
+                      <br />
+                      {t.exitTime ?? "—"}
+                    </Td>
+                    <Td className={t.direction === "Buy" ? "text-tp font-medium" : "text-sl font-medium"}>{t.direction}</Td>
+                    <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : "text-be"}`}>{t.result}</Td>
+                    <Td>{t.liquidity ?? "—"}</Td>
+                    <Td>{t.conviction ?? "—"}</Td>
+                    <Td>{t.rr ?? "—"}</Td>
+                    <Td>{t.rrReached ?? "—"}</Td>
+                    <Td>{t.bias ?? "—"}</Td>
+                    <Td className="max-w-[160px]"><div className={cell}>{t.slPlacement}</div></Td>
+                    <Td className="max-w-[220px]"><div className={cell}>{t.confirmation}</div></Td>
+                    <Td className="max-w-[320px]"><div className={cell}>{t.priceAction}</div></Td>
+                    <Td className="max-w-[200px]"><div className={cell}>{t.sweep}</div></Td>
+                    <Td className="max-w-[160px]"><div className={cell}>{t.extraConfirmation}</div></Td>
+                    <Td className="max-w-[160px]"><div className={cell}>{t.mistake}</div></Td>
+                    <Td className="max-w-[140px]"><div className={cell}>{t.zone}</div></Td>
+                    <Td className="text-[10px] uppercase text-muted">{t.source}</Td>
+                    <Td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <button className="mr-2 text-xs text-accent hover:underline" onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>
+                      <button className="text-xs text-sl hover:underline" onClick={() => onDelete(t)}>Delete</button>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="px-3 py-2 text-[11px] text-muted">Tap a row to expand its full text. Scroll sideways for more columns.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, cls }: { label: string; value: string | number; cls?: string }) {
+  return (
+    <div className={`px-3 py-2 sm:px-4 ${cls ?? ""}`}>
+      <div className="text-[10px] uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-base font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function Th({ children }: { children?: React.ReactNode }) {
+  return <th className="px-3 py-2 font-medium">{children}</th>;
+}
+
+function Td({ children, className, onClick }: { children?: React.ReactNode; className?: string; onClick?: (e: React.MouseEvent) => void }) {
+  return (
+    <td className={`px-3 py-2 ${className ?? ""}`} onClick={onClick}>
+      {children}
+    </td>
+  );
+}

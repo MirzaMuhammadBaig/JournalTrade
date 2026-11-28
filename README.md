@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Trade Journal
 
-## Getting Started
+A personal trading / backtest journal. Three pages:
 
-First, run the development server:
+- **Journal** (`/`): add a trade. Every text box grows as you type, so long notes are never clipped. Recent trades are listed below with edit and delete.
+- **Data** (`/data`): every trade, filterable by year, month, ISO week, weekday, exact date, date range, entry time range, direction, result, bias, mistake tag and free text. Table or card view. Download the *filtered* set as CSV or JSON.
+- **DB Status** (`/db-status`): storage used in Neon and MongoDB, trade count in each, and which database currently receives new trades.
+
+
+## Storage routing
+
+Neon (Postgres) is the primary database. Each write checks Neon's reported database size (cached for 60 s). Once it passes `NEON_OVERFLOW_MB` (default 460 MB, under the 512 MB free limit), new trades go to MongoDB instead. Reads always merge both databases, and each trade remembers where it lives, so edits and deletes go to the right place.
+
+If only one of the two is configured, everything goes there.
+
+## Setup
+
+1. Create a Neon project and copy the connection string (the pooled one is fine).
+2. Create a MongoDB Atlas cluster (M0 free tier is enough), allow access from anywhere (`0.0.0.0/0`, needed for Vercel), and copy the connection string.
+3. Copy `.env.example` to `.env.local` and fill in the values. The `trades` table / collection is created automatically on first use.
+4. Run locally:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Push this folder to a GitHub repo.
+2. In Vercel, **Add New Project**, import the repo. Framework is detected as Next.js, no build settings needed.
+3. Under **Environment Variables**, add `DATABASE_URL`, `MONGODB_URI` and optionally `MONGODB_DB`, `NEON_LIMIT_MB`, `NEON_OVERFLOW_MB`, `MONGO_LIMIT_MB`.
+4. Deploy.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Neon Vercel integration can also inject `DATABASE_URL` automatically if you prefer.
+
+## API
+
+| Method | Route | Notes |
+| --- | --- | --- |
+| GET | `/api/trades` | JSON list. Accepts every filter as a query param. Add `format=csv` or `format=json` for a download. |
+| POST | `/api/trades` | Create. Body is the trade fields; `tradeDate` (YYYY-MM-DD) and `direction` (Buy/Sell) are required. |
+| PUT | `/api/trades/:id?source=neon\|mongo` | Update. |
+| DELETE | `/api/trades/:id?source=neon\|mongo` | Delete. |
+| GET | `/api/storage` | Usage of both databases and which one receives new trades. |

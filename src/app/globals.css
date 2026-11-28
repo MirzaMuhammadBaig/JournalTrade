@@ -1,26 +1,233 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ---- Themes ----
+   data-theme on <html> is "light" | "dark" | "grey". When it is absent (first
+   visit, nothing chosen yet) the system preference decides between light and dark. */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f6f7f9;
+  --foreground: #16181d;
+  --card: #ffffff;
+  --border: #e3e6eb;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --tp: #15803d;
+  --sl: #b91c1c;
+  --be: #a16207;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e1014;
+  --foreground: #e7e9ee;
+  --card: #171a21;
+  --border: #2a2f3a;
+  --muted: #9aa3b2;
+  --accent: #5b8cff;
+  --accent-soft: #1b2740;
+  --tp: #4ade80;
+  --sl: #f87171;
+  --be: #facc15;
+}
+
+/* Grey: a softer mid-tone surface, easier on the eyes than full dark. */
+:root[data-theme="grey"] {
+  color-scheme: dark;
+  --background: #2b2d31;
+  --foreground: #e6e7ea;
+  --card: #35383e;
+  --border: #45494f;
+  --muted: #a7acb5;
+  --accent: #7aa2ff;
+  --accent-soft: #3a4560;
+  --tp: #5ad38a;
+  --sl: #ff7b7b;
+  --be: #f5cf4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #0e1014;
+    --foreground: #e7e9ee;
+    --card: #171a21;
+    --border: #2a2f3a;
+    --muted: #9aa3b2;
+    --accent: #5b8cff;
+    --accent-soft: #1b2740;
+    --tp: #4ade80;
+    --sl: #f87171;
+    --be: #facc15;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-tp: var(--tp);
+  --color-sl: var(--sl);
+  --color-be: var(--be);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* ---- Shared controls (plain CSS; Tailwind v4 cannot @apply custom classes) ---- */
+.field,
+.grow-wrap > textarea,
+.grow-wrap::after {
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--foreground);
+  outline: none;
+  font-family: inherit;
+}
+.field:focus,
+.grow-wrap > textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+select.field {
+  appearance: auto;
+}
+
+/* Mobile: 16px inputs stop iOS Safari from zooming in on focus, and date/time
+   inputs need an explicit height and no native chrome to line up with the rest. */
+.field,
+.grow-wrap > textarea,
+.grow-wrap::after {
+  min-width: 0;
+  min-height: 2.75rem;
+}
+input[type="date"].field,
+input[type="time"].field,
+input[type="number"].field {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type="date"].field::-webkit-date-and-time-value,
+input[type="time"].field::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.4em;
+}
+@media (max-width: 639px) {
+  .field,
+  .grow-wrap > textarea,
+  .grow-wrap::after {
+    font-size: 16px;
+  }
+  .btn,
+  .btn-primary,
+  .btn-ghost {
+    min-height: 2.75rem;
+  }
+}
+@media (min-width: 640px) {
+  .field,
+  .grow-wrap > textarea,
+  .grow-wrap::after {
+    min-height: 2.5rem;
+  }
+}
+
+/* Smoother horizontal scrolling for the wide table on touch devices. */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Respect the safe area on phones with a notch / home bar. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.btn,
+.btn-primary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 120ms, filter 120ms;
+  cursor: pointer;
+}
+.btn:disabled,
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  filter: brightness(1.1);
+}
+.btn-ghost {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.btn-ghost:hover {
+  background: var(--accent-soft);
+}
+
+.card {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+/* Auto-growing textarea: the wrapper's ::after mirrors the text so the box
+   stretches with the content; no scrollbars, no clipped writing. */
+.grow-wrap {
+  display: grid;
+}
+.grow-wrap::after {
+  content: attr(data-value) " ";
+  white-space: pre-wrap;
+  visibility: hidden;
+}
+.grow-wrap > textarea {
+  resize: none;
+  overflow: hidden;
+}
+.grow-wrap > textarea,
+.grow-wrap::after {
+  grid-area: 1 / 1 / 2 / 2;
+  min-height: 2.5rem;
+  word-break: break-word;
 }
