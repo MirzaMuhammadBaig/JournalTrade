@@ -58,11 +58,21 @@ export async function mongoDeleteTrade(id: string): Promise<boolean> {
   return r.deletedCount > 0;
 }
 
-/** Storage used by the whole database (data + indexes) and trade count. */
+/**
+ * Storage used across the whole cluster (the Atlas free-tier limit is per
+ * cluster, not per database), plus the trade count in our own database.
+ * Falls back to just our database if the user cannot list databases.
+ */
 export async function mongoUsage(): Promise<{ usedBytes: number; tradeCount: number }> {
   const d = await db();
-  const stats = await d.stats();
   const tradeCount = await d.collection("trades").countDocuments();
-  const usedBytes = Number(stats.storageSize ?? 0) + Number(stats.indexSize ?? 0);
-  return { usedBytes, tradeCount };
+  try {
+    const { databases } = await d.admin().listDatabases();
+    const usedBytes = databases.reduce((sum, x) => sum + Number(x.sizeOnDisk ?? 0), 0);
+    return { usedBytes, tradeCount };
+  } catch {
+    const stats = await d.stats();
+    const usedBytes = Number(stats.storageSize ?? 0) + Number(stats.indexSize ?? 0);
+    return { usedBytes, tradeCount };
+  }
 }
