@@ -231,3 +231,104 @@ body {
   min-height: 2.5rem;
   word-break: break-word;
 }
+
+/* ---- Ambient glow ----
+   Large soft radial-gradient "lights" drifting behind the page. Only transform
+   is animated (compositor-friendly, no repaints), each orb has its own slow
+   cycle so the pattern never visibly repeats, and everything sits on a fixed
+   layer behind content so cards stay fully readable. */
+:root,
+:root[data-theme="light"] {
+  --glow-a: 59 130 246; /* blue */
+  --glow-b: 168 85 247; /* violet */
+  --glow-c: 20 184 166; /* teal */
+  --glow-d: 236 72 153; /* pink */
+  --glow-strength: 0.55;
+}
+:root[data-theme="dark"] {
+  --glow-strength: 0.75;
+}
+:root[data-theme="grey"] {
+  --glow-strength: 0.6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --glow-strength: 0.75;
+  }
+}
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  opacity: var(--glow-strength);
+}
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle at center, rgb(var(--c) / 0.55) 0%, rgb(var(--c) / 0.18) 35%, rgb(var(--c) / 0) 68%);
+  will-change: transform;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.orb-1 { --c: var(--glow-a); width: 62vmax; height: 62vmax; top: -24vmax; left: -18vmax; animation-name: drift-1; animation-duration: 26s; }
+.orb-2 { --c: var(--glow-b); width: 54vmax; height: 54vmax; top: -14vmax; right: -20vmax; animation-name: drift-2; animation-duration: 32s; animation-delay: -8s; }
+.orb-3 { --c: var(--glow-c); width: 50vmax; height: 50vmax; bottom: -22vmax; left: 4vw; animation-name: drift-3; animation-duration: 38s; animation-delay: -15s; }
+.orb-4 { --c: var(--glow-d); width: 38vmax; height: 38vmax; bottom: -10vmax; right: -6vmax; animation-name: drift-4; animation-duration: 29s; animation-delay: -4s; }
+/* A smaller, brighter light that wanders across the whole screen. */
+.orb-5 {
+  --c: var(--glow-a);
+  width: 22vmax;
+  height: 22vmax;
+  top: 30vh;
+  left: 10vw;
+  background: radial-gradient(circle at center, rgb(var(--c) / 0.7) 0%, rgb(var(--glow-b) / 0.25) 40%, rgb(var(--glow-b) / 0) 70%);
+  animation: wander 46s ease-in-out infinite;
+}
+
+@keyframes drift-1 { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(22vw, 16vh, 0) scale(1.15); } }
+@keyframes drift-2 { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-26vw, 22vh, 0) scale(0.9); } }
+@keyframes drift-3 { from { transform: translate3d(0, 0, 0) scale(0.95); } to { transform: translate3d(30vw, -24vh, 0) scale(1.12); } }
+@keyframes drift-4 { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-20vw, -30vh, 0) scale(1.2); } }
+@keyframes wander {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  25%  { transform: translate3d(55vw, -18vh, 0) scale(1.25); }
+  50%  { transform: translate3d(65vw, 35vh, 0) scale(0.85); }
+  75%  { transform: translate3d(15vw, 45vh, 0) scale(1.15); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Logo: a soft halo that breathes behind the mark (opacity only). */
+.logo-glow {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.logo-glow::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(var(--glow-b) / 0.55) 0%, rgb(var(--glow-a) / 0.3) 40%, transparent 70%);
+  animation: logo-breathe 4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes logo-breathe { from { opacity: 0.35; } to { opacity: 0.9; } }
+
+/* Respect "reduce motion": keep the glow, stop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .logo-glow::before {
+    animation: none;
+  }
+}
+@media print {
+  .ambient,
+  .logo-glow::before {
+    display: none;
+  }
+}

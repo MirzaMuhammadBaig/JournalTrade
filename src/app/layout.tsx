@@ -4,6 +4,9 @@ import "./globals.css";
 import { Suspense } from "react";
 import { NavLinks, NavLinksFallback } from "@/components/NavLinks";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LogoMark } from "@/components/Logo";
+import { AmbientBackground } from "@/components/AmbientBackground";
+import Link from "next/link";
 
 // Runs before paint so the saved theme applies without a flash of the wrong colours.
 const themeInit = `(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"||t==="grey"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
@@ -34,12 +37,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
+        <AmbientBackground />
+        <header className="sticky top-0 z-20 border-b border-border bg-card/80 backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />
+            <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Trade Journal home">
+              <LogoMark size={30} />
               <span className="truncate text-sm font-semibold tracking-tight max-[480px]:hidden">Trade Journal</span>
-            </div>
+            </Link>
             <div className="flex items-center gap-2 sm:gap-3">
               <Suspense fallback={<NavLinksFallback />}>
                 <NavLinks />
