@@ -394,7 +394,9 @@ function DataView() {
                       <br />
                       {t.exitTime ?? "—"}
                     </Td>
-                    <Td className={t.direction === "Buy" ? "text-tp font-medium" : "text-sl font-medium"}>{t.direction}</Td>
+                    <Td className={t.direction === "Buy" ? "text-tp font-medium" : t.direction === "Sell" ? "text-sl font-medium" : "text-muted"}>
+                      {t.direction ?? "—"}
+                    </Td>
                     <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : t.result === "BE" ? "text-be" : "text-muted"}`}>
                       {t.result ?? "Pending"}
                     </Td>

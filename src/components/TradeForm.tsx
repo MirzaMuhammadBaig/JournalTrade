@@ -21,7 +21,6 @@ function today() {
 function emptyForm(): FormState {
   const f = {} as FormState;
   for (const d of TRADE_FIELDS) f[d.key] = "";
-  f.direction = "Sell";
   f.rr = "2";
   return f;
 }
@@ -78,6 +77,10 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (f.result && !f.direction) {
+      setError("Pick Buy or Sell in Trade details before adding the result.");
+      return;
+    }
     setStatus("Saving…");
     setError(null);
     try {
@@ -110,7 +113,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
       revokePreviews(changes);
       setChanges({});
-      if (!initial) setF({ ...emptyForm(), tradeDate, direction: f.direction, rr: f.rr });
+      if (!initial) setF({ ...emptyForm(), tradeDate, rr: f.rr });
       onSaved(
         saved,
         failed.length ? `Trade saved, but ${failed.length === 1 ? "a chart" : "some charts"} failed (${failed.join("; ")}). Edit the trade to try again.` : undefined,
@@ -153,29 +156,9 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <Section title="Before the trade" hint="Fill this when you plan the entry. You can save now and add the outcome later.">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div className="col-span-2">
-            <label className="label">Date</label>
-            <input type="date" className="field" required value={tradeDate} onChange={(e) => set("tradeDate")(e.target.value)} />
-          </div>
+      <Section title="Before the trade" hint="When you take the trade, fill these three and tap Add trade. Complete the rest after it closes.">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
-            <label className="label">Entry time</label>
-            <input type="time" className="field" value={f.entryTime} onChange={(e) => set("entryTime")(e.target.value)} />
-          </div>
-          <div>
-            <label className="label">Planned R:R</label>
-            <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="2" value={f.rr} onChange={(e) => set("rr")(e.target.value)} />
-          </div>
-          <div>
-            <label className="label">Direction</label>
-            {seg("direction", ["Buy", "Sell"], { Buy: "bg-tp text-white", Sell: "bg-sl text-white" }, false)}
-          </div>
-          <div>
-            <label className="label">Liquidity</label>
-            {seg("liquidity", ["Internal", "External"])}
-          </div>
-          <div className="col-span-2">
             <label className="label">Bias</label>
             <input list="bias-options" className="field" placeholder="Bearish…" value={f.bias} onChange={(e) => set("bias")(e.target.value)} />
             <datalist id="bias-options">
@@ -184,12 +167,49 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
               <option value="Confused" />
             </datalist>
           </div>
-          <div className="col-span-2">
+          <div>
             <label className="label">Who convinced you to take the trade?</label>
             {seg("conviction", ["Myself", "Market"], { Myself: "bg-be text-white", Market: "bg-accent text-white" })}
           </div>
-          <div className="col-span-2">
+          <div className="md:col-span-2">
             <RatingPicker label="Rating before the trade" value={f.ratingBefore} onChange={set("ratingBefore")} />
+          </div>
+        </div>
+      </Section>
+
+      <div className="rounded-lg bg-accent-soft px-3 py-2.5 text-xs leading-relaxed text-accent">
+        <span className="font-semibold">After the trade.</span> Complete everything below once the trade has closed, then save again.
+      </div>
+
+      <Section title="Trade details">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="col-span-2">
+            <label className="label">Date</label>
+            <input type="date" className="field" required value={tradeDate} onChange={(e) => set("tradeDate")(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Direction</label>
+            {seg("direction", ["Buy", "Sell"], { Buy: "bg-tp text-white", Sell: "bg-sl text-white" })}
+          </div>
+          <div>
+            <label className="label">Liquidity</label>
+            {seg("liquidity", ["Internal", "External"])}
+          </div>
+          <div>
+            <label className="label">Entry time</label>
+            <input type="time" className="field" value={f.entryTime} onChange={(e) => set("entryTime")(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Exit time</label>
+            <input type="time" className="field" value={f.exitTime} onChange={(e) => set("exitTime")(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Planned R:R</label>
+            <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="2" value={f.rr} onChange={(e) => set("rr")(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">RR reached before SL</label>
+            <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="—" value={f.rrReached} onChange={(e) => set("rrReached")(e.target.value)} />
           </div>
         </div>
       </Section>
@@ -230,23 +250,15 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
         />
       </Section>
 
-      <Section title="After the trade" hint="Complete this once the trade has closed.">
+      <Section title="Outcome">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div>
-            <label className="label">Exit time</label>
-            <input type="time" className="field" value={f.exitTime} onChange={(e) => set("exitTime")(e.target.value)} />
-          </div>
-          <div>
-            <label className="label">RR reached before SL</label>
-            <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="—" value={f.rrReached} onChange={(e) => set("rrReached")(e.target.value)} />
-          </div>
           <div className="col-span-2">
             <label className="label">
-              Result <span className="font-normal">(leave empty until the trade closes)</span>
+              Result <span className="font-normal">(needs Buy or Sell above)</span>
             </label>
             {seg("result", ["TP", "SL", "BE"], { TP: "bg-tp text-white", SL: "bg-sl text-white", BE: "bg-be text-white" })}
           </div>
-          <div className="col-span-2 md:col-span-4">
+          <div className="col-span-2">
             <RatingPicker label="Rating after the trade" value={f.ratingAfter} onChange={set("ratingAfter")} />
           </div>
         </div>

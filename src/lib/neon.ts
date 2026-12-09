@@ -32,13 +32,15 @@ export function ensureNeonSchema(): Promise<void> {
         q.query(`CREATE TABLE IF NOT EXISTS trades (
           id          TEXT PRIMARY KEY,
           trade_date  DATE NOT NULL,
-          direction   TEXT NOT NULL,
+          direction   TEXT,
           created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
         )`),
         q.query(`CREATE INDEX IF NOT EXISTS trades_date_idx ON trades (trade_date)`),
         q.query(`ALTER TABLE trades ${addColumns}`),
-        // Result became optional so a trade can be logged before its outcome is known.
+        // Result and direction became optional so a trade can be logged before entry
+        // (bias, conviction, rating) and completed after it closes.
         q.query(`ALTER TABLE trades ALTER COLUMN result DROP NOT NULL`),
+        q.query(`ALTER TABLE trades ALTER COLUMN direction DROP NOT NULL`),
       ])
       .then(() => undefined)
       .catch((e) => {

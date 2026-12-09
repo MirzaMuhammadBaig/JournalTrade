@@ -27,9 +27,11 @@ export function TradeChips({ t }: { t: Trade }) {
           {t.entryTime ?? "?"} → {t.exitTime ?? "?"}
         </span>
       )}
-      <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${t.direction === "Buy" ? "bg-tp/15 text-tp" : "bg-sl/15 text-sl"}`}>
-        {t.direction}
-      </span>
+      {t.direction && (
+        <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${t.direction === "Buy" ? "bg-tp/15 text-tp" : "bg-sl/15 text-sl"}`}>
+          {t.direction}
+        </span>
+      )}
       {t.result ? (
         <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${resultClass[t.result]}`}>{t.result}</span>
       ) : (

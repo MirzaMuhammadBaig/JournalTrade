@@ -76,11 +76,13 @@ export default function JournalPage() {
         {pending.length > 0 && (
           <div className="card border-be/40 p-4">
             <h2 className="text-sm font-semibold">Waiting for their outcome ({pending.length})</h2>
-            <p className="mb-3 text-xs text-muted">Saved before entry. Add the result and your after-trade rating once they close.</p>
+            <p className="mb-3 text-xs text-muted">Saved when you took them. Tap one to add the details, result and after-trade rating.</p>
             <div className="flex flex-wrap gap-2">
               {pending.slice(0, 8).map((t) => (
                 <button key={t.id} onClick={() => startEdit(t)} className="btn-ghost text-xs">
-                  {t.tradeDate} {t.entryTime ?? ""} · {t.direction}
+                  {t.tradeDate}
+                  {t.bias && <span>· {t.bias}</span>}
+                  {t.conviction && <span className="text-muted">· {t.conviction === "Myself" ? "self" : "market"}</span>}
                   {t.ratingBefore != null && <span className="text-muted">· {t.ratingBefore}/10</span>}
                 </button>
               ))}

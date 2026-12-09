@@ -4,15 +4,17 @@ export type Trade = {
   id: string;
   source: "neon" | "mongo";
 
-  // --- Before the trade ---
-  tradeDate: string; // YYYY-MM-DD
-  entryTime: string | null; // HH:MM
-  direction: "Buy" | "Sell";
-  rr: number | null; // planned R:R
+  // --- Before the trade (the only fields filled when entering) ---
   bias: string | null;
-  liquidity: "Internal" | "External" | null;
   conviction: "Myself" | "Market" | null; // who convinced you to take the trade
   ratingBefore: number | null; // 1-10, set before entry
+
+  // --- Trade details (completed after the trade) ---
+  tradeDate: string; // YYYY-MM-DD, defaults to the day it was logged
+  entryTime: string | null; // HH:MM
+  direction: "Buy" | "Sell" | null; // required once a result is set
+  rr: number | null; // planned R:R
+  liquidity: "Internal" | "External" | null;
 
   // Market read per timeframe
   strength4h: string | null;

@@ -18,7 +18,7 @@ export const TRADE_FIELDS = [
   // Before the trade
   { key: "tradeDate", column: "trade_date", kind: "date", label: "Date", required: true },
   { key: "entryTime", column: "entry_time", kind: "time", label: "Entry Time" },
-  { key: "direction", column: "direction", kind: "enum", label: "Buy/Sell", options: ["Buy", "Sell"], required: true },
+  { key: "direction", column: "direction", kind: "enum", label: "Buy/Sell", options: ["Buy", "Sell"] }, // required with a result (validate.ts)
   { key: "rr", column: "rr", kind: "number", label: "R:R" },
   { key: "bias", column: "bias", kind: "text", label: "Bias" },
   { key: "liquidity", column: "liquidity", kind: "enum", label: "Liquidity", options: ["Internal", "External"] },

@@ -73,5 +73,11 @@ export function parseTradeInput(body: unknown): TradeInput {
     out[f.key] = value;
   }
 
+  // A trade can be logged before entry with just bias, conviction and rating,
+  // but a finished trade must say which way it went.
+  if (out.result !== null && out.direction === null) {
+    throw new Error("Pick Buy or Sell before adding the result");
+  }
+
   return out as TradeInput;
 }
