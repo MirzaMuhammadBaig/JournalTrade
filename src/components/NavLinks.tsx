@@ -9,12 +9,11 @@ const links = [
   { href: "/db-status", label: "DB Status", short: "DB" },
 ] as const;
 
-export function NavLinks() {
-  const path = usePathname();
+function Links({ path }: { path: string | null }) {
   return (
     <nav className="flex items-center gap-1">
       {links.map((l) => {
-        const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+        const active = path != null && (l.href === "/" ? path === "/" : path.startsWith(l.href));
         return (
           <Link
             key={l.href}
@@ -30,4 +29,14 @@ export function NavLinks() {
       })}
     </nav>
   );
+}
+
+/** Highlights the current page. Render inside <Suspense> since the path is request-time data. */
+export function NavLinks() {
+  return <Links path={usePathname()} />;
+}
+
+/** Same links without a highlight, shown while the current path streams in. */
+export function NavLinksFallback() {
+  return <Links path={null} />;
 }

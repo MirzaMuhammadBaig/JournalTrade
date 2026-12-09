@@ -1,3 +1,4 @@
+import { MAX_TEXT_LENGTH, TRADE_FIELDS } from "./fields";
 import type { TradeInput } from "./types";
 
 const str = (v: unknown): string | null => {
@@ -5,52 +6,72 @@ const str = (v: unknown): string | null => {
   const s = String(v).trim();
   return s === "" ? null : s;
 };
-const num = (v: unknown): number | null => {
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
 
+/** Validates and normalises a request body into a TradeInput, driven by the field registry. */
 export function parseTradeInput(body: unknown): TradeInput {
   const b = (body ?? {}) as Record<string, unknown>;
-  const tradeDate = str(b.tradeDate);
-  if (!tradeDate || !/^\d{4}-\d{2}-\d{2}$/.test(tradeDate)) {
-    throw new Error("tradeDate must be YYYY-MM-DD");
+  const out: Record<string, unknown> = {};
+
+  for (const f of TRADE_FIELDS) {
+    const raw = b[f.key];
+    let value: unknown = null;
+
+    switch (f.kind) {
+      case "date": {
+        const s = str(raw);
+        if (s !== null && !/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(`${f.key} must be YYYY-MM-DD`);
+        value = s;
+        break;
+      }
+      case "time": {
+        const s = str(raw);
+        if (s !== null && !/^\d{2}:\d{2}$/.test(s)) throw new Error(`${f.key} must be HH:MM`);
+        value = s;
+        break;
+      }
+      case "enum": {
+        const s = str(raw);
+        const options: readonly string[] = f.options;
+        if (s !== null && !options.includes(s)) {
+          throw new Error(`${f.key} must be ${options.join(", ")}`);
+        }
+        value = s;
+        break;
+      }
+      case "number": {
+        if (raw == null || raw === "") break;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) throw new Error(`${f.key} must be a number`);
+        value = n;
+        break;
+      }
+      case "rating": {
+        if (raw == null || raw === "") break;
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error(`${f.key} must be a whole number from 1 to 10`);
+        value = n;
+        break;
+      }
+      case "bool": {
+        if (raw === true || raw === "true" || raw === "Yes" || raw === "yes") value = true;
+        else if (raw === false || raw === "false" || raw === "No" || raw === "no") value = false;
+        else if (raw == null || raw === "") value = null;
+        else throw new Error(`${f.key} must be yes or no`);
+        break;
+      }
+      case "text": {
+        const s = str(raw);
+        if (s !== null && s.length > MAX_TEXT_LENGTH) {
+          throw new Error(`${f.label} is too long (max ${MAX_TEXT_LENGTH.toLocaleString()} characters)`);
+        }
+        value = s;
+        break;
+      }
+    }
+
+    if ("required" in f && f.required && value === null) throw new Error(`${f.key} is required`);
+    out[f.key] = value;
   }
-  const direction = str(b.direction);
-  if (direction !== "Buy" && direction !== "Sell") {
-    throw new Error("direction must be Buy or Sell");
-  }
-  const result = str(b.result);
-  if (!result || !["TP", "SL", "BE"].includes(result)) {
-    throw new Error("result must be TP, SL or BE");
-  }
-  const liquidity = str(b.liquidity);
-  if (liquidity !== null && liquidity !== "Internal" && liquidity !== "External") {
-    throw new Error("liquidity must be Internal or External");
-  }
-  const conviction = str(b.conviction);
-  if (conviction !== null && conviction !== "Myself" && conviction !== "Market") {
-    throw new Error("conviction must be Myself or Market");
-  }
-  return {
-    tradeDate,
-    entryTime: str(b.entryTime),
-    exitTime: str(b.exitTime),
-    direction,
-    result: result as TradeInput["result"],
-    liquidity,
-    conviction,
-    rr: num(b.rr),
-    rrReached: num(b.rrReached),
-    bias: str(b.bias),
-    slPlacement: str(b.slPlacement),
-    confirmation: str(b.confirmation),
-    priceAction: str(b.priceAction),
-    sweep: str(b.sweep),
-    extraConfirmation: str(b.extraConfirmation),
-    mistake: str(b.mistake),
-    zone: str(b.zone),
-    notes: str(b.notes),
-  };
+
+  return out as TradeInput;
 }

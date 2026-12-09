@@ -1,10 +1,47 @@
 # Trade Journal
 
-A personal trading / backtest journal. Three pages:
+A personal trading / backtest journal. Four pages:
 
-- **Journal** (`/`): add a trade. Every text box grows as you type, so long notes are never clipped. Recent trades are listed below with edit and delete.
-- **Data** (`/data`): every trade, filterable by year, month, ISO week, weekday, exact date, date range, entry time range, direction, result, bias, mistake tag and free text. Table or card view. Download the *filtered* set as CSV or JSON.
-- **DB Status** (`/db-status`): storage used in Neon and MongoDB, trade count in each, and which database currently receives new trades.
+- **Journal** (`/`): add a trade. The form follows the order you fill it: before the trade (incl. rating before, out of 10), market read (strength & momentum and volume on 4H / 1H / 5m), setup, charts, after the trade (result, rating after), and a discipline check (panic cut, missed cut, FOMO entry, overtrade). Every text box grows as you type. Trades saved without a result show as "Outcome pending" until you complete them.
+- **Trade** (`/trades/:id`): the full trade with its 4H / 1H / 15m / 5m chart screenshots. Tap a chart to view it full screen (swipe or arrow keys to switch timeframe).
+- **Data** (`/data`): every trade, filterable by date parts, entry time, direction, result (incl. pending), liquidity, conviction, overtrade, minimum rating before / after, bias, mistake and free text. Table or card view, with average ratings in the summary. Download the *filtered* set as CSV or JSON, including links to each chart.
+- **DB Status** (`/db-status`): storage used in Neon and MongoDB, chart storage, and roughly how many more trades with charts will fit.
+
+## Fields
+
+Every field is defined once in `src/lib/fields.ts`. Validation, the Neon columns (added automatically on first request), MongoDB normalisation, exports and search all read from that list, so a new field is one entry there plus its input in `TradeForm`.
+
+## Chart screenshots
+
+Images are compressed in the browser (max 1920 px, WebP, JPEG fallback) to roughly 100-400 KB, plus a ~480 px thumbnail for lists. They are served from `/api/charts/:id` with a one-year immutable cache, so repeat views do not hit storage. Replacing a chart creates a new id; deleting a trade deletes its charts.
+
+Where the bytes go:
+
+- **Cloudflare R2** (recommended, 10 GB free, no download fees) when all four `R2_*` variables are set. The browser uploads straight to R2 with short-lived presigned URLs. If R2 cannot be reached from the browser's network, the upload automatically goes through the app instead, which writes to R2 itself.
+- **MongoDB** otherwise, inline in the `charts` collection.
+
+Either way MongoDB keeps a small record per chart (timeframe, size, R2 keys). Charts saved before R2 was enabled keep working.
+
+### Setting up R2
+
+1. Cloudflare dashboard → **R2 object storage** → create a bucket (e.g. `trade-journal-charts`). Leave public access off.
+2. Bucket → **Settings** → **CORS policy**, add (use your own Vercel domain):
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:3000", "https://your-app.vercel.app"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+3. R2 → **Manage API tokens** → create a token with **Object Read & Write**, limited to that bucket. Copy the Access Key ID and Secret Access Key (the secret is shown once).
+4. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` in `.env.local` and in Vercel, then redeploy. DB Status shows "Cloudflare R2" once it is active.
+
+Add one by tapping a slot, dropping a file on it, or pasting a screenshot with Ctrl+V (it fills the slot you last tapped, otherwise the first empty one).
 
 
 ## Storage routing
@@ -29,7 +66,7 @@ npm run dev
 
 1. Push this folder to a GitHub repo.
 2. In Vercel, **Add New Project**, import the repo. Framework is detected as Next.js, no build settings needed.
-3. Under **Environment Variables**, add `DATABASE_URL`, `MONGODB_URI` and optionally `MONGODB_DB`, `NEON_LIMIT_MB`, `NEON_OVERFLOW_MB`, `MONGO_LIMIT_MB`.
+3. Under **Environment Variables**, add `DATABASE_URL`, `MONGODB_URI` and optionally `MONGODB_DB`, the four `R2_*` variables, `NEON_LIMIT_MB`, `NEON_OVERFLOW_MB`, `MONGO_LIMIT_MB`.
 4. Deploy.
 
 The Neon Vercel integration can also inject `DATABASE_URL` automatically if you prefer.
@@ -38,8 +75,14 @@ The Neon Vercel integration can also inject `DATABASE_URL` automatically if you 
 
 | Method | Route | Notes |
 | --- | --- | --- |
-| GET | `/api/trades` | JSON list. Accepts every filter as a query param. Add `format=csv` or `format=json` for a download. |
-| POST | `/api/trades` | Create. Body is the trade fields; `tradeDate` (YYYY-MM-DD) and `direction` (Buy/Sell) are required. |
-| PUT | `/api/trades/:id?source=neon\|mongo` | Update. |
-| DELETE | `/api/trades/:id?source=neon\|mongo` | Delete. |
-| GET | `/api/storage` | Usage of both databases and which one receives new trades. |
+| GET | `/api/trades` | JSON list (with chart metadata). Accepts every filter as a query param. Add `format=csv` or `format=json` for a download. |
+| POST | `/api/trades` | Create. Body is the trade fields; `tradeDate` (YYYY-MM-DD) and `direction` (Buy/Sell) are required, everything else is optional. |
+| GET | `/api/trades/:id?source=neon\|mongo` | One trade with its charts. |
+| PUT | `/api/trades/:id?source=neon\|mongo` | Update (full replace of the fields). |
+| DELETE | `/api/trades/:id?source=neon\|mongo` | Delete, including its charts. |
+| POST | `/api/charts/presign` | `{ tradeId, mime, thumbMime }` → chart id and two presigned R2 PUT URLs. `501` when R2 is not configured. |
+| POST | `/api/charts/complete` | `{ id, tradeId, tf, mime, thumbMime, width, height }` after both PUTs. Verifies the objects and records the chart. |
+| POST | `/api/charts` | Multipart upload through the app: `tradeId`, `tf` (4H/1H/15m/5m), `file`, `thumb`, `width`, `height`. Stores in R2 if configured, else MongoDB. |
+| GET | `/api/charts/:id[?size=thumb]` | The image. Cached for a year. |
+| DELETE | `/api/charts/:id` | Remove one chart. |
+| GET | `/api/storage` | Usage of both databases, chart storage, and which one receives new trades. |

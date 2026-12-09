@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { fetchTrades } from "@/lib/client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { deleteTradeRequest, fetchTrades } from "@/lib/client";
 import type { Trade } from "@/lib/types";
 import { TradeForm } from "@/components/TradeForm";
 import { TradeCard } from "@/components/TradeCard";
@@ -10,7 +11,8 @@ export default function JournalPage() {
   const [trades, setTrades] = useState<Trade[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Trade | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
+  const [flash, setFlash] = useState<{ text: string; warn: boolean } | null>(null);
+  const formTop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -22,33 +24,46 @@ export default function JournalPage() {
     };
   }, []);
 
-  function onSaved(t: Trade) {
+  function startEdit(t: Trade) {
+    setEditing(t);
+    formTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function onSaved(t: Trade, warning?: string) {
     setTrades((prev) => {
       const list = prev ?? [];
       const i = list.findIndex((x) => x.id === t.id);
       return i >= 0 ? list.map((x) => (x.id === t.id ? t : x)) : [t, ...list];
     });
     setEditing(null);
-    setFlash(`Saved to ${t.source === "neon" ? "Neon" : "MongoDB"}.`);
-    setTimeout(() => setFlash(null), 2500);
+    const where = t.source === "neon" ? "Neon" : "MongoDB";
+    const text = warning ?? (t.result ? `Saved to ${where}.` : `Saved to ${where}. Add the outcome when the trade closes.`);
+    setFlash({ text, warn: !!warning });
+    setTimeout(() => setFlash(null), warning ? 8000 : 3000);
   }
 
   async function onDelete(t: Trade) {
-    if (!confirm(`Delete trade on ${t.tradeDate}? This cannot be undone.`)) return;
-    const r = await fetch(`/api/trades/${t.id}?source=${t.source}`, { method: "DELETE" });
-    if (r.ok) setTrades((p) => (p ?? []).filter((x) => x.id !== t.id));
-    else alert((await r.json()).error ?? "Delete failed");
+    if (!confirm(`Delete trade on ${t.tradeDate}? Its charts are deleted too. This cannot be undone.`)) return;
+    try {
+      await deleteTradeRequest(t);
+      setTrades((p) => (p ?? []).filter((x) => x.id !== t.id));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e));
+    }
   }
 
+  const pending = (trades ?? []).filter((t) => t.result === null);
   const recent = (trades ?? []).slice(0, 10);
 
   return (
     <div className="mx-auto max-w-4xl">
       <section className="space-y-6">
-        <div className="card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h1 className="text-lg font-semibold tracking-tight">{editing ? "Edit trade" : "New trade"}</h1>
-            {flash && <span className="text-xs text-tp">{flash}</span>}
+        <div ref={formTop} className="card scroll-mt-20 p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-lg font-semibold tracking-tight">
+              {editing ? (editing.result ? "Edit trade" : "Add the outcome") : "New trade"}
+            </h1>
+            {flash && <span className={`text-xs ${flash.warn ? "text-be" : "text-tp"}`}>{flash.text}</span>}
           </div>
           <TradeForm
             key={editing?.id ?? "new"}
@@ -58,13 +73,28 @@ export default function JournalPage() {
           />
         </div>
 
+        {pending.length > 0 && (
+          <div className="card border-be/40 p-4">
+            <h2 className="text-sm font-semibold">Waiting for their outcome ({pending.length})</h2>
+            <p className="mb-3 text-xs text-muted">Saved before entry. Add the result and your after-trade rating once they close.</p>
+            <div className="flex flex-wrap gap-2">
+              {pending.slice(0, 8).map((t) => (
+                <button key={t.id} onClick={() => startEdit(t)} className="btn-ghost text-xs">
+                  {t.tradeDate} {t.entryTime ?? ""} · {t.direction}
+                  {t.ratingBefore != null && <span className="text-muted">· {t.ratingBefore}/10</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-sm font-semibold text-muted">Recent trades</h2>
             {trades && trades.length > 10 && (
-              <a href="/data" className="text-xs text-accent hover:underline">
+              <Link href="/data" className="text-xs text-accent hover:underline">
                 See all {trades.length} in Data →
-              </a>
+              </Link>
             )}
           </div>
           {error && <p className="card p-4 text-sm text-sl">{error}</p>}
@@ -74,12 +104,11 @@ export default function JournalPage() {
           )}
           <div className="space-y-3">
             {recent.map((t) => (
-              <TradeCard key={t.id} t={t} onEdit={setEditing} onDelete={onDelete} />
+              <TradeCard key={t.id} t={t} onEdit={startEdit} onDelete={onDelete} />
             ))}
           </div>
         </div>
       </section>
-
     </div>
   );
 }

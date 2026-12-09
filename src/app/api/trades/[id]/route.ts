@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { deleteTrade, updateTrade } from "@/lib/store";
+import { deleteTrade, getTrade, updateTrade } from "@/lib/store";
 import { parseTradeInput } from "@/lib/validate";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -9,34 +9,50 @@ function sourceOf(req: NextRequest): "neon" | "mongo" | null {
   return s === "neon" || s === "mongo" ? s : null;
 }
 
+const fail = (e: unknown, status = 500) =>
+  Response.json({ error: e instanceof Error ? e.message : String(e) }, { status });
+
+export async function GET(req: NextRequest, ctx: Ctx) {
+  const { id } = await ctx.params;
+  const source = sourceOf(req);
+  if (!source) return fail("source query param required", 400);
+  try {
+    const trade = await getTrade(id, source);
+    if (!trade) return fail("Not found", 404);
+    return Response.json({ trade });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function PUT(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const source = sourceOf(req);
-  if (!source) return Response.json({ error: "source query param required" }, { status: 400 });
+  if (!source) return fail("source query param required", 400);
   let input;
   try {
     input = parseTradeInput(await req.json());
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    return fail(e, 400);
   }
   try {
     const trade = await updateTrade(id, source, input);
-    if (!trade) return Response.json({ error: "Not found" }, { status: 404 });
+    if (!trade) return fail("Not found", 404);
     return Response.json({ trade });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return fail(e);
   }
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const source = sourceOf(req);
-  if (!source) return Response.json({ error: "source query param required" }, { status: 400 });
+  if (!source) return fail("source query param required", 400);
   try {
     const ok = await deleteTrade(id, source);
-    if (!ok) return Response.json({ error: "Not found" }, { status: 404 });
+    if (!ok) return fail("Not found", 404);
     return Response.json({ ok: true });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return fail(e);
   }
 }

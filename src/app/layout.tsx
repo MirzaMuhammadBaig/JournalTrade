@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { NavLinks } from "@/components/NavLinks";
+import { Suspense } from "react";
+import { NavLinks, NavLinksFallback } from "@/components/NavLinks";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 // Runs before paint so the saved theme applies without a flash of the wrong colours.
@@ -40,7 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="truncate text-sm font-semibold tracking-tight max-[480px]:hidden">Trade Journal</span>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
-              <NavLinks />
+              <Suspense fallback={<NavLinksFallback />}>
+                <NavLinks />
+              </Suspense>
               <ThemeToggle />
             </div>
           </div>

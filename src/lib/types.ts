@@ -1,30 +1,65 @@
-// A single journaled trade. Every free-text field is optional and unbounded,
-// so you can write as much (or as little) as you want per trade.
+// A single journaled trade. Free-text fields are optional, so a trade can be
+// saved before entry (setup + rating before) and completed after it closes.
 export type Trade = {
   id: string;
   source: "neon" | "mongo";
+
+  // --- Before the trade ---
   tradeDate: string; // YYYY-MM-DD
   entryTime: string | null; // HH:MM
-  exitTime: string | null; // HH:MM
   direction: "Buy" | "Sell";
-  result: "TP" | "SL" | "BE";
+  rr: number | null; // planned R:R
+  bias: string | null;
   liquidity: "Internal" | "External" | null;
   conviction: "Myself" | "Market" | null; // who convinced you to take the trade
-  rr: number | null; // planned R:R
-  rrReached: number | null; // R:R market reached before SL (if any)
-  bias: string | null;
+  ratingBefore: number | null; // 1-10, set before entry
+
+  // Market read per timeframe
+  strength4h: string | null;
+  strength1h: string | null;
+  strength5m: string | null;
+  volume4h: string | null;
+  volume1h: string | null;
+  volume5m: string | null;
+
+  // Setup
   slPlacement: string | null;
   confirmation: string | null;
-  priceAction: string | null; // the long "if market achieved 1:1 ..." column
-  sweep: string | null; // SL/TP just sweep? / market make Faah
   extraConfirmation: string | null;
-  mistake: string | null; // What I did wrong: RM/PF/Bias/EX/other
   zone: string | null;
+
+  // --- After the trade ---
+  exitTime: string | null; // HH:MM
+  result: "TP" | "SL" | "BE" | null; // null = outcome not added yet
+  rrReached: number | null; // R:R market reached before SL (if any)
+  ratingAfter: number | null; // 1-10, set once the trade is done
+  priceAction: string | null; // did it hit 1:1, come back to BE, direct 1:2...
+  sweep: string | null; // SL/TP just swept? market make Faah?
+
+  // Discipline check
+  panicCut: string | null; // cut in panic to save running profit, no genuine reason?
+  missedCut: string | null; // failed to cut by rule / after a genuine reason?
+  fomoEntry: string | null; // early entry, fell prey to FOMO?
+  overtrade: boolean | null;
+  mistake: string | null; // What I did wrong: RM/PF/Bias/EX/other
   notes: string | null;
+
+  charts: ChartMeta[]; // chart screenshots, stored separately from the row
   createdAt: string; // ISO
 };
 
-export type TradeInput = Omit<Trade, "id" | "source" | "createdAt">;
+export type TradeInput = Omit<Trade, "id" | "source" | "createdAt" | "charts">;
+
+export const CHART_TFS = ["4H", "1H", "15m", "5m"] as const;
+export type ChartTf = (typeof CHART_TFS)[number];
+
+export type ChartMeta = {
+  id: string;
+  tf: ChartTf;
+  width: number;
+  height: number;
+  bytes: number;
+};
 
 export type TradeFilters = {
   year?: string;
@@ -37,9 +72,12 @@ export type TradeFilters = {
   timeFrom?: string; // HH:MM
   timeTo?: string; // HH:MM
   direction?: string;
-  result?: string;
+  result?: string; // TP | SL | BE | Pending
   liquidity?: string;
   conviction?: string;
+  overtrade?: string; // Yes | No
+  ratingBeforeMin?: string; // 1-10
+  ratingAfterMin?: string; // 1-10
   bias?: string;
   mistake?: string;
   q?: string; // free text search
@@ -53,9 +91,18 @@ export type DbUsage = {
   error?: string;
 };
 
+export type ChartStorageInfo = {
+  backend: "r2" | "mongo" | "none"; // where new charts go
+  count: number;
+  bytes: number;
+  mongo: { count: number; bytes: number };
+  r2: { count: number; bytes: number; limitBytes: number } | null; // null when R2 is unused
+};
+
 export type StorageInfo = {
   neon: DbUsage;
   mongo: DbUsage;
+  charts: ChartStorageInfo | null; // null when MongoDB is not configured
   activeTarget: "neon" | "mongo" | "none";
   thresholdBytes: number;
 };

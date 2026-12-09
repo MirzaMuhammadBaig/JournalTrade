@@ -79,6 +79,65 @@ export function StorageMeter({ compact = false }: { compact?: boolean }) {
           Reads always combine both.
         </p>
       )}
+      {!compact && <ChartStorage info={info} />}
+    </div>
+  );
+}
+
+// Typical compressed 1920px chart screenshot plus thumbnail, used until real uploads give an average.
+const DEFAULT_CHART_BYTES = 250 * 1024;
+
+function ChartStorage({ info }: { info: StorageInfo }) {
+  if (!info.mongo.configured) {
+    return <p className="mt-3 border-t border-border pt-3 text-xs text-muted">Chart screenshots need MongoDB configured.</p>;
+  }
+  const c = info.charts;
+  if (!c) return null;
+
+  const avg = c.count ? c.bytes / c.count : DEFAULT_CHART_BYTES;
+  const onR2 = c.backend === "r2" && c.r2;
+  // Room left where new charts go: R2's own allowance, or MongoDB's free space.
+  const free = onR2
+    ? Math.max(0, c.r2!.limitBytes - c.r2!.bytes)
+    : info.mongo.usedBytes == null
+      ? null
+      : Math.max(0, info.mongo.limitBytes - info.mongo.usedBytes);
+  const tradesLeft = free == null ? null : Math.floor(free / (avg * 4));
+  const pct = onR2 ? Math.min(100, (c.r2!.bytes / c.r2!.limitBytes) * 100) : 0;
+
+  return (
+    <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="flex items-center gap-2 font-medium">
+          Chart screenshots
+          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+            {onR2 ? "Cloudflare R2" : "MongoDB"}
+          </span>
+        </span>
+        <span className="text-muted">
+          {onR2
+            ? `${formatBytes(c.r2!.bytes)} / ${formatBytes(c.r2!.limitBytes)} · ${c.r2!.count} images`
+            : `${c.count} image${c.count === 1 ? "" : "s"} · ${formatBytes(c.bytes)}`}
+          {c.count > 0 && ` · avg ${formatBytes(Math.round(avg))}`}
+        </span>
+      </div>
+      {onR2 && (
+        <div className="h-2 w-full overflow-hidden rounded-full bg-border">
+          <div className={`h-full ${pct > 90 ? "bg-sl" : pct > 70 ? "bg-be" : "bg-accent"}`} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      {onR2 && c.mongo.count > 0 && (
+        <p className="text-muted">
+          {c.mongo.count} older chart{c.mongo.count === 1 ? "" : "s"} ({formatBytes(c.mongo.bytes)}) still in MongoDB. They keep working.
+        </p>
+      )}
+      {tradesLeft != null && (
+        <p className="text-muted">
+          Room for about <b className="text-foreground">{tradesLeft.toLocaleString()}</b> more trades with all four charts
+          {c.count === 0 && " (estimate until your first uploads)"}.
+        </p>
+      )}
+      {!onR2 && <p className="text-muted">Add Cloudflare R2 to store charts outside MongoDB with 10 GB free (see README).</p>}
     </div>
   );
 }

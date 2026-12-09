@@ -22,6 +22,10 @@ export default function DbStatusPage() {
           <li>Reading, filtering and exporting always combine both databases.</li>
           <li>Each trade remembers where it lives, so edits and deletes go to the right place.</li>
           <li>
+            Chart screenshots are compressed in your browser. With Cloudflare R2 configured they upload straight to R2;
+            otherwise they are stored in MongoDB. Deleting a trade deletes its charts too.
+          </li>
+          <li>
             Limits and the overflow point come from <code>NEON_LIMIT_MB</code>, <code>NEON_OVERFLOW_MB</code> and{" "}
             <code>MONGO_LIMIT_MB</code> in your environment variables.
           </li>

@@ -1,12 +1,15 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Trade, TradeFilters } from "@/lib/types";
 import { DAY_NAMES, FILTER_KEYS, MONTH_NAMES, applyFilters, dayOfWeek, isoWeek } from "@/lib/filters";
-import { fetchTrades } from "@/lib/client";
-import { TradeCard } from "@/components/TradeCard";
+import { deleteTradeRequest, fetchTrades } from "@/lib/client";
+import { TradeCard, tradeHref } from "@/components/TradeCard";
 import { TradeForm } from "@/components/TradeForm";
+
+const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export default function DataPage() {
   return (
@@ -38,6 +41,7 @@ function DataView() {
   const [filtersChoice, setFiltersChoice] = useState<boolean | null>(null);
   const filtersOpen = filtersChoice ?? isWide;
   const [editing, setEditing] = useState<Trade | null>(null);
+  const [saveWarning, setSaveWarning] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // Filters live in the URL so a filtered view can be bookmarked / shared.
@@ -86,7 +90,15 @@ function DataView() {
     const winRate = closed ? Math.round((tp / closed) * 100) : null;
     // Net R: TP = +rr, SL = -1, BE = 0 (approximation for quick reading)
     const netR = rows.reduce((acc, t) => acc + (t.result === "TP" ? (t.rr ?? 0) : t.result === "SL" ? -1 : 0), 0);
-    return { n, tp, sl, be, winRate, netR };
+    const avg = (vals: (number | null)[]) => {
+      const v = vals.filter((x): x is number => x != null);
+      return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : null;
+    };
+    return {
+      n, tp, sl, be, winRate, netR,
+      avgBefore: avg(rows.map((t) => t.ratingBefore)),
+      avgAfter: avg(rows.map((t) => t.ratingAfter)),
+    };
   }, [rows]);
 
   const exportHref = (format: "csv" | "json") => {
@@ -98,15 +110,25 @@ function DataView() {
   const activeCount = Object.keys(filters).length;
 
   async function onDelete(t: Trade) {
-    if (!confirm(`Delete trade on ${t.tradeDate}? This cannot be undone.`)) return;
-    const r = await fetch(`/api/trades/${t.id}?source=${t.source}`, { method: "DELETE" });
-    if (r.ok) setAll((p) => (p ?? []).filter((x) => x.id !== t.id));
-    else alert((await r.json()).error ?? "Delete failed");
+    if (!confirm(`Delete trade on ${t.tradeDate}? Its charts are deleted too. This cannot be undone.`)) return;
+    try {
+      await deleteTradeRequest(t);
+      setAll((p) => (p ?? []).filter((x) => x.id !== t.id));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e));
+    }
   }
 
-  function onSaved(t: Trade) {
+  function startEdit(t: Trade) {
+    setEditing(t);
+    setSaveWarning(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function onSaved(t: Trade, warning?: string) {
     setAll((p) => (p ?? []).map((x) => (x.id === t.id ? t : x)));
     setEditing(null);
+    setSaveWarning(warning ?? null);
   }
 
   return (
@@ -201,6 +223,7 @@ function DataView() {
               <option>TP</option>
               <option>SL</option>
               <option>BE</option>
+              <option value="Pending">Pending (no outcome yet)</option>
             </select>
           </div>
           <div>
@@ -220,6 +243,36 @@ function DataView() {
             </select>
           </div>
           <div>
+            <label className="label">Overtrade</label>
+            <select className="field" value={filters.overtrade ?? ""} onChange={(e) => setFilter("overtrade", e.target.value)}>
+              <option value="">All</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Rating before ≥</label>
+            <select className="field" value={filters.ratingBeforeMin ?? ""} onChange={(e) => setFilter("ratingBeforeMin", e.target.value)}>
+              <option value="">Any</option>
+              {RATINGS.map((n) => (
+                <option key={n} value={n}>
+                  {n}/10
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Rating after ≥</label>
+            <select className="field" value={filters.ratingAfterMin ?? ""} onChange={(e) => setFilter("ratingAfterMin", e.target.value)}>
+              <option value="">Any</option>
+              {RATINGS.map((n) => (
+                <option key={n} value={n}>
+                  {n}/10
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="label">Bias</label>
             <input className="field" placeholder="Bearish…" value={filters.bias ?? ""} onChange={(e) => setFilter("bias", e.target.value)} />
           </div>
@@ -236,17 +289,20 @@ function DataView() {
 
       {/* Summary + actions */}
       <section className="space-y-3">
-        <div className="card grid grid-cols-3 divide-x divide-border text-sm sm:grid-cols-6">
+        {/* gap-px over a border-coloured background draws clean grid lines at any column count */}
+        <div className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border text-sm lg:grid-cols-8">
           <Stat label="Trades" value={stats.n} />
           <Stat label="TP" value={stats.tp} cls="text-tp" />
           <Stat label="SL" value={stats.sl} cls="text-sl" />
-          <Stat label="BE" value={stats.be} cls="text-be border-t border-border sm:border-t-0 border-l-0 sm:border-l" />
-          <Stat label="Win rate" value={stats.winRate == null ? "—" : `${stats.winRate}%`} cls="border-t border-border sm:border-t-0" />
+          <Stat label="BE" value={stats.be} cls="text-be" />
+          <Stat label="Win rate" value={stats.winRate == null ? "—" : `${stats.winRate}%`} />
           <Stat
             label="Net R"
             value={stats.netR > 0 ? `+${stats.netR.toFixed(1)}` : stats.netR.toFixed(1)}
-            cls={`${stats.netR >= 0 ? "text-tp" : "text-sl"} border-t border-border sm:border-t-0`}
+            cls={stats.netR >= 0 ? "text-tp" : "text-sl"}
           />
+          <Stat label="Avg before" value={stats.avgBefore ?? "—"} />
+          <Stat label="Avg after" value={stats.avgAfter ?? "—"} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded-md border border-border text-xs">
@@ -273,9 +329,13 @@ function DataView() {
       {!error && all === null && <p className="text-sm text-muted">Loading…</p>}
       {all && rows.length === 0 && <p className="card p-6 text-center text-sm text-muted">No trades match these filters.</p>}
 
+      {saveWarning && <p className="rounded-md border border-be/40 bg-be/10 px-3 py-2 text-sm text-be">{saveWarning}</p>}
+
       {editing && (
         <div className="card p-5">
-          <h2 className="mb-4 text-base font-semibold">Edit trade · {editing.tradeDate}</h2>
+          <h2 className="mb-4 text-base font-semibold">
+            {editing.result ? "Edit trade" : "Add the outcome"} · {editing.tradeDate}
+          </h2>
           <TradeForm key={editing.id} initial={editing} onSaved={onSaved} onCancel={() => setEditing(null)} />
         </div>
       )}
@@ -283,14 +343,14 @@ function DataView() {
       {rows.length > 0 && view === "cards" && (
         <div className="space-y-3">
           {rows.map((t) => (
-            <TradeCard key={t.id} t={t} onEdit={setEditing} onDelete={onDelete} />
+            <TradeCard key={t.id} t={t} onEdit={startEdit} onDelete={onDelete} />
           ))}
         </div>
       )}
 
       {rows.length > 0 && view === "table" && (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
+          <table className="w-full min-w-[1280px] text-left text-sm">
             <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <Th>#</Th>
@@ -302,6 +362,9 @@ function DataView() {
                 <Th>Result</Th>
                 <Th>Liquidity</Th>
                 <Th>Convinced</Th>
+                <Th>Rating</Th>
+                <Th>Overtrade</Th>
+                <Th>Charts</Th>
                 <Th>R:R</Th>
                 <Th>Reached</Th>
                 <Th>Bias</Th>
@@ -332,9 +395,16 @@ function DataView() {
                       {t.exitTime ?? "—"}
                     </Td>
                     <Td className={t.direction === "Buy" ? "text-tp font-medium" : "text-sl font-medium"}>{t.direction}</Td>
-                    <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : "text-be"}`}>{t.result}</Td>
+                    <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : t.result === "BE" ? "text-be" : "text-muted"}`}>
+                      {t.result ?? "Pending"}
+                    </Td>
                     <Td>{t.liquidity ?? "—"}</Td>
                     <Td>{t.conviction ?? "—"}</Td>
+                    <Td className="whitespace-nowrap" >
+                      {t.ratingBefore == null && t.ratingAfter == null ? "—" : `${t.ratingBefore ?? "–"} → ${t.ratingAfter ?? "–"}`}
+                    </Td>
+                    <Td className={t.overtrade ? "font-medium text-sl" : ""}>{t.overtrade == null ? "—" : t.overtrade ? "Yes" : "No"}</Td>
+                    <Td>{t.charts.length ? t.charts.map((c) => c.tf).join(" ") : "—"}</Td>
                     <Td>{t.rr ?? "—"}</Td>
                     <Td>{t.rrReached ?? "—"}</Td>
                     <Td>{t.bias ?? "—"}</Td>
@@ -347,7 +417,8 @@ function DataView() {
                     <Td className="max-w-[140px]"><div className={cell}>{t.zone}</div></Td>
                     <Td className="text-[10px] uppercase text-muted">{t.source}</Td>
                     <Td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <button className="mr-2 text-xs text-accent hover:underline" onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>
+                      <Link href={tradeHref(t)} className="mr-2 text-xs font-medium text-accent hover:underline">Open</Link>
+                      <button className="mr-2 text-xs text-accent hover:underline" onClick={() => startEdit(t)}>{t.result ? "Edit" : "Outcome"}</button>
                       <button className="text-xs text-sl hover:underline" onClick={() => onDelete(t)}>Delete</button>
                     </Td>
                   </tr>
@@ -364,7 +435,7 @@ function DataView() {
 
 function Stat({ label, value, cls }: { label: string; value: string | number; cls?: string }) {
   return (
-    <div className={`px-3 py-2 sm:px-4 ${cls ?? ""}`}>
+    <div className={`bg-card px-3 py-2 sm:px-4 ${cls ?? ""}`}>
       <div className="text-[10px] uppercase tracking-wide text-muted">{label}</div>
       <div className="text-base font-semibold">{value}</div>
     </div>

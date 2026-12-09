@@ -10,7 +10,7 @@ function errorResponse(e: unknown, status = 500) {
 
 // GET /api/trades?year=2026&month=9&format=csv|json
 // Without `format` returns JSON { trades }. With `format=csv` or `format=json`
-// returns a downloadable file of the filtered trades.
+// returns a downloadable file of the filtered trades, with links to their charts.
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
@@ -18,9 +18,10 @@ export async function GET(req: NextRequest) {
     const trades = applyFilters(await listTrades(), filters);
     const format = sp.get("format");
     const stamp = new Date().toISOString().slice(0, 10);
+    const origin = req.nextUrl.origin;
 
     if (format === "csv") {
-      return new Response(toCSV(trades), {
+      return new Response(toCSV(trades, origin), {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="trades-${stamp}.csv"`,
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
       });
     }
     if (format === "json") {
-      return new Response(JSON.stringify(trades.map(exportRow), null, 2), {
+      return new Response(JSON.stringify(trades.map((t) => exportRow(t, origin)), null, 2), {
         headers: {
           "Content-Type": "application/json",
           "Content-Disposition": `attachment; filename="trades-${stamp}.json"`,
