@@ -1,50 +1,87 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Trade } from "@/lib/types";
 import { chartUrl } from "@/lib/filters";
 import { ChartImg } from "./ChartImg";
-import { ChartLightbox } from "./ChartLightbox";
-import { TradeChips } from "./TradeCard";
 
-function Field({ label, value, wide }: { label: ReactNode; value: string | number | null; wide?: boolean }) {
-  if (value == null || value === "") return null;
-  return (
-    <div className={`min-w-0 ${wide ? "md:col-span-2" : ""}`}>
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{label}</div>
-      <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">{value}</div>
-    </div>
+/** "2026-12-09" -> "Wed, 9 Dec 2026" in the reader's own locale (UTC so the day never shifts). */
+export function formatTradeDate(d: string) {
+  const [y, m, day] = d.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, day)),
   );
 }
 
-/** A titled card that disappears when none of its fields have content. */
-function Block({ title, show, children }: { title: string; show: boolean; children: ReactNode }) {
+const filled = (v: unknown) => v != null && v !== "";
+
+/** A titled card that is left out entirely when it would be empty. */
+function Section({ title, show = true, children }: { title: string; show?: boolean; children: ReactNode }) {
   if (!show) return null;
   return (
-    <section className="card p-4">
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>
+    <section className="card p-4 sm:p-5">
+      <h2 className="mb-4 text-base font-semibold tracking-tight">{title}</h2>
+      {children}
     </section>
   );
 }
 
-function Rating({ label, value }: { label: string; value: number | null }) {
+/** A question (or label) with its answer, sized for comfortable reading. */
+function Answer({ q, a }: { q: ReactNode; a: string | null }) {
+  if (!filled(a)) return null;
   return (
-    <div className="flex-1 rounded-lg border border-border px-4 py-3">
-      <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
-      <div className="mt-0.5 text-2xl font-semibold">
+    <div className="min-w-0">
+      <dt className="text-xs font-medium leading-snug text-muted">{q}</dt>
+      <dd className="mt-1 max-w-prose whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{a}</dd>
+    </div>
+  );
+}
+
+/** A small fact tile: label above, value large. */
+function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-background/40 px-3 py-2.5">
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-muted">{label}</dt>
+      <dd className={`mt-0.5 truncate text-base font-semibold ${tone ?? ""}`}>{value ?? <span className="font-normal text-muted">—</span>}</dd>
+    </div>
+  );
+}
+
+function RatingTile({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div className="flex-1 rounded-lg border border-border bg-background/40 px-3 py-3">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-muted">{label}</div>
+      <div className="mt-1 text-3xl font-semibold leading-none tabular-nums">
         {value ?? "–"}
         <span className="text-sm font-normal text-muted">/10</span>
+      </div>
+      <div className="mt-2.5 grid grid-cols-10 gap-0.5" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={`h-1.5 rounded-full ${value != null && i < value ? "bg-accent" : "bg-border"}`} />
+        ))}
       </div>
     </div>
   );
 }
 
-const any = (...v: unknown[]) => v.some((x) => x != null && x !== "");
+const RESULT_STYLE: Record<NonNullable<Trade["result"]>, { label: string; cls: string }> = {
+  TP: { label: "Take profit", cls: "bg-tp/15 text-tp ring-tp/30" },
+  SL: { label: "Stop loss", cls: "bg-sl/15 text-sl ring-sl/30" },
+  BE: { label: "Breakeven", cls: "bg-be/15 text-be ring-be/30" },
+};
 
-/** The full trade: every field, grouped the same way as the form, with charts full size. */
-export function TradeDetail({ t }: { t: Trade }) {
-  const [lightbox, setLightbox] = useState<number | null>(null);
+/** Everything about one trade, laid out for reading, with its charts. */
+export function TradeDetail({
+  t,
+  onOpenChart,
+  onAddOutcome,
+}: {
+  t: Trade;
+  onOpenChart: (index: number) => void;
+  onAddOutcome?: () => void;
+}) {
+  const change = t.ratingBefore != null && t.ratingAfter != null ? t.ratingAfter - t.ratingBefore : null;
+  const mistakes = (t.mistake ?? "").split(",").map((x) => x.trim()).filter((x) => ["RM", "PF", "Bias", "EX"].includes(x));
   const reads = [
     { tf: "4H", s: t.strength4h, v: t.volume4h },
     { tf: "1H", s: t.strength1h, v: t.volume1h },
@@ -53,82 +90,156 @@ export function TradeDetail({ t }: { t: Trade }) {
 
   return (
     <div className="space-y-4">
-      <section className="card space-y-4 p-4">
+      {/* Summary */}
+      <section className="card space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <TradeChips t={t} />
+          {t.result ? (
+            <span className={`rounded-lg px-3 py-1.5 text-lg font-bold ring-1 ${RESULT_STYLE[t.result].cls}`}>
+              {t.result} <span className="text-sm font-medium opacity-80">· {RESULT_STYLE[t.result].label}</span>
+            </span>
+          ) : (
+            <span className="rounded-lg border border-dashed border-be px-3 py-1.5 text-base font-semibold text-be">Outcome pending</span>
+          )}
+          {t.direction && (
+            <span className={`rounded-lg px-3 py-1.5 text-base font-semibold ${t.direction === "Buy" ? "bg-tp/15 text-tp" : "bg-sl/15 text-sl"}`}>
+              {t.direction}
+            </span>
+          )}
+          {t.overtrade === true && <span className="rounded-lg bg-sl/15 px-3 py-1.5 text-sm font-semibold text-sl">Overtrade</span>}
         </div>
-        <div className="flex gap-3">
-          <Rating label="Before the trade" value={t.ratingBefore} />
-          <Rating label="After the trade" value={t.ratingAfter} />
+
+        {/* The date is the page title just above, so only the times are shown here. */}
+        {(t.entryTime || t.exitTime) && (
+          <p className="font-mono text-sm text-muted">
+            Entry {t.entryTime ?? "—"} <span aria-hidden="true">→</span> Exit {t.exitTime ?? "—"}
+          </p>
+        )}
+
+        {!t.result && onAddOutcome && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-be/40 bg-be/10 px-3 py-2.5">
+            <p className="text-sm">The result, details and your after-trade rating have not been added yet.</p>
+            <button className="btn-primary" onClick={onAddOutcome}>
+              Add outcome
+            </button>
+          </div>
+        )}
+
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Fact label="Bias" value={t.bias} />
+          <Fact label="Convinced by" value={t.conviction} />
+          <Fact label="Liquidity" value={t.liquidity} />
+          <Fact label="Planned R:R" value={t.rr != null ? `1 : ${t.rr}` : null} />
+          <Fact label="RR reached" value={t.rrReached != null ? `${t.rrReached}R` : null} />
+          <Fact label="Overtrade" value={t.overtrade == null ? null : t.overtrade ? "Yes" : "No"} tone={t.overtrade ? "text-sl" : t.overtrade === false ? "text-tp" : ""} />
+        </dl>
+
+        <div>
+          <div className="flex gap-2">
+            <RatingTile label="Rating before" value={t.ratingBefore} />
+            <RatingTile label="Rating after" value={t.ratingAfter} />
+          </div>
+          {change != null && change !== 0 && (
+            <p className={`mt-2 text-sm font-medium ${change > 0 ? "text-tp" : "text-sl"}`}>
+              {change > 0 ? `Rated ${change} higher after the trade` : `Rated ${-change} lower after the trade`}
+            </p>
+          )}
         </div>
       </section>
 
-      {t.charts.length > 0 && (
-        <section className="card p-4">
-          <h3 className="mb-3 text-sm font-semibold">Charts</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {t.charts.map((c, i) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setLightbox(i)}
-                className="group overflow-hidden rounded-lg border border-border bg-background text-left"
-                aria-label={`View ${c.tf} chart full screen`}
-              >
-                <div className="flex items-center justify-between px-3 py-2 text-xs">
-                  <span className="font-semibold">{c.tf}</span>
-                  <span className="text-muted group-hover:text-accent">Tap to enlarge</span>
-                </div>
-                <ChartImg src={chartUrl(c.id)} alt={`${c.tf} chart`} width={c.width} height={c.height} className="h-auto w-full" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {any(...reads.flatMap((r) => [r.s, r.v])) && (
-        <section className="card p-4">
-          <h3 className="mb-3 text-sm font-semibold">Market read</h3>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {reads.map((r) => (
-              <div key={r.tf} className="space-y-3 rounded-lg border border-border p-3">
-                <div className="text-xs font-semibold">{r.tf}</div>
-                <Field label="Strength & momentum" value={r.s} />
-                <Field label="Volume" value={r.v} />
-                {!r.s && !r.v && <p className="text-xs text-muted">Not filled</p>}
+      {/* Charts */}
+      <Section title="Charts" show={t.charts.length > 0}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {t.charts.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onOpenChart(i)}
+              className="group overflow-hidden rounded-lg border border-border bg-background text-left transition-colors hover:border-accent focus-visible:border-accent"
+              aria-label={`View ${c.tf} chart full screen`}
+            >
+              <div className="flex items-center justify-between px-3 py-2 text-xs">
+                <span className="rounded bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent">{c.tf}</span>
+                <span className="text-muted group-hover:text-accent">Tap to view & zoom</span>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              <ChartImg src={chartUrl(c.id)} alt={`${c.tf} chart`} width={c.width} height={c.height} className="h-auto w-full" />
+            </button>
+          ))}
+        </div>
+      </Section>
 
-      <Block title="Setup" show={any(t.slPlacement, t.confirmation, t.extraConfirmation, t.zone)}>
-        <Field label="SL placement" value={t.slPlacement} />
-        <Field label="Confirmation" value={t.confirmation} />
-        <Field label="Extra confirmation" value={t.extraConfirmation} />
-        <Field label="Zone" value={t.zone} />
-      </Block>
+      {/* Market read */}
+      <Section title="Market read" show={reads.some((r) => filled(r.s) || filled(r.v))}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {reads.map((r) => (
+            <div key={r.tf} className="rounded-lg border border-border p-3">
+              <div className="mb-2 inline-block rounded bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent">{r.tf}</div>
+              {filled(r.s) || filled(r.v) ? (
+                <dl className="space-y-3">
+                  <Answer q="Strength & momentum" a={r.s} />
+                  <Answer q="Volume" a={r.v} />
+                </dl>
+              ) : (
+                <p className="text-sm text-muted">Not filled</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </Section>
 
-      <Block title="After the trade" show={any(t.priceAction, t.sweep)}>
-        <Field label="Price action after entry" value={t.priceAction} wide />
-        <Field label="SL/TP sweep / Faah" value={t.sweep} wide />
-      </Block>
+      <Section title="Setup" show={[t.slPlacement, t.confirmation, t.extraConfirmation, t.zone].some(filled)}>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+          <Answer q="SL placement" a={t.slPlacement} />
+          <Answer q="Confirmation" a={t.confirmation} />
+          <Answer q="Extra confirmation taken?" a={t.extraConfirmation} />
+          <Answer q="Zone" a={t.zone} />
+        </dl>
+      </Section>
 
-      <Block title="Discipline check" show={any(t.panicCut, t.missedCut, t.fomoEntry, t.overtrade, t.mistake)}>
-        <Field label="Cut in panic to save running profit, without a genuine reason?" value={t.panicCut} wide />
-        <Field label="Did not cut by rule or after a genuine reason?" value={t.missedCut} wide />
-        <Field label="Early entry, fell prey to FOMO?" value={t.fomoEntry} wide />
-        <Field label="Overtrade" value={t.overtrade == null ? null : t.overtrade ? "Yes" : "No"} />
-        <Field label="What I did wrong" value={t.mistake} />
-      </Block>
+      <Section title="After the trade" show={[t.priceAction, t.sweep].some(filled)}>
+        <dl className="space-y-4">
+          <Answer q="Price action after entry" a={t.priceAction} />
+          <Answer q="SL/TP just swept? Market make Faah?" a={t.sweep} />
+        </dl>
+      </Section>
 
-      <Block title="Notes" show={any(t.notes)}>
-        <Field label="Notes" value={t.notes} wide />
-      </Block>
+      <Section title="Discipline check" show={[t.panicCut, t.missedCut, t.fomoEntry, t.mistake].some(filled) || t.overtrade != null}>
+        <dl className="space-y-4">
+          <Answer q="Can you not hold your trade and cut in panic to save the running profit instead of cutting for any genuine reason?" a={t.panicCut} />
+          <Answer q="Can you not cut your trade according to rule or after seeing any genuine reason to cut?" a={t.missedCut} />
+          <Answer q="Did you take early entry according to the market and fell prey to FOMO?" a={t.fomoEntry} />
+          {t.overtrade != null && (
+            <div>
+              <dt className="text-xs font-medium text-muted">Did you do overtrade?</dt>
+              <dd className={`mt-1 text-[15px] font-semibold ${t.overtrade ? "text-sl" : "text-tp"}`}>{t.overtrade ? "Yes" : "No"}</dd>
+            </div>
+          )}
+          {filled(t.mistake) && (
+            <div>
+              <dt className="text-xs font-medium text-muted">What I did wrong</dt>
+              <dd className="mt-1.5">
+                {mistakes.length > 0 && (
+                  <div className="mb-1.5 flex flex-wrap gap-1.5">
+                    {mistakes.map((m) => (
+                      <span key={m} className="rounded-full bg-sl/15 px-2.5 py-0.5 text-xs font-semibold text-sl">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="max-w-prose whitespace-pre-wrap break-words text-[15px] leading-relaxed">{t.mistake}</p>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </Section>
 
-      {lightbox !== null && (
-        <ChartLightbox charts={t.charts} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} />
-      )}
+      <Section title="Notes" show={filled(t.notes)}>
+        <p className="max-w-prose whitespace-pre-wrap break-words text-[15px] leading-relaxed">{t.notes}</p>
+      </Section>
+
+      <p className="px-1 text-xs text-muted">
+        Saved in {t.source === "neon" ? "Neon" : "MongoDB"} · logged {new Date(t.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+      </p>
     </div>
   );
 }

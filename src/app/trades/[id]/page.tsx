@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import type { Trade } from "@/lib/types";
 import { deleteTradeRequest, fetchTrade } from "@/lib/client";
-import { TradeDetail } from "@/components/TradeDetail";
+import { TradeDetail, formatTradeDate } from "@/components/TradeDetail";
 import { TradeForm } from "@/components/TradeForm";
+import { ChartViewer } from "@/components/ChartViewer";
 
 export default function TradePage() {
   return (
@@ -17,7 +18,8 @@ export default function TradePage() {
 
 function TradeView() {
   const { id } = useParams<{ id: string }>();
-  const source = useSearchParams().get("source") === "mongo" ? "mongo" : "neon";
+  const sp = useSearchParams();
+  const source = sp.get("source") === "mongo" ? "mongo" : "neon";
   const router = useRouter();
   const [trade, setTrade] = useState<Trade | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,39 @@ function TradeView() {
     };
   }, [id, source]);
 
+  // The open chart lives in the URL (?chart=1H). That gives a shareable link to a
+  // chart, and the browser / phone back button closes the viewer like any page.
+  const charts = trade?.charts ?? [];
+  const chartTf = sp.get("chart");
+  const viewerIndex = chartTf ? charts.findIndex((c) => c.tf === chartTf) : -1;
+  const pushedViewer = useRef(false); // true when we added the history entry, so closing can go back
+
+  useEffect(() => {
+    if (!chartTf) pushedViewer.current = false;
+  }, [chartTf]);
+
+  const urlWithChart = (tf: string | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (tf) params.set("chart", tf);
+    else params.delete("chart");
+    return `${window.location.pathname}?${params.toString()}`;
+  };
+  const openChart = (i: number) => {
+    window.history.pushState(null, "", urlWithChart(charts[i].tf));
+    pushedViewer.current = true;
+  };
+  const showChart = (i: number) => window.history.replaceState(null, "", urlWithChart(charts[i].tf));
+  const closeViewer = () => {
+    if (pushedViewer.current) window.history.back();
+    else window.history.replaceState(null, "", urlWithChart(null)); // opened from a link: just drop the param
+  };
+
   const back = () => (window.history.length > 1 ? router.back() : router.push("/data"));
+
+  function startEdit() {
+    setEditing(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function onDelete() {
     if (!trade || !confirm(`Delete trade on ${trade.tradeDate}? Its charts are deleted too. This cannot be undone.`)) return;
@@ -52,16 +86,10 @@ function TradeView() {
         <button onClick={back} className="btn-ghost">
           ← Back
         </button>
-        <h1 className="text-lg font-semibold tracking-tight">{trade ? `Trade · ${trade.tradeDate}` : "Trade"}</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{trade ? formatTradeDate(trade.tradeDate) : "Trade"}</h1>
         {trade && !editing && (
           <div className="ml-auto flex gap-2">
-            <button
-              className="btn-primary"
-              onClick={() => {
-                setEditing(true);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            >
+            <button className="btn-primary" onClick={startEdit}>
               {trade.result ? "Edit" : "Add outcome"}
             </button>
             <button className="btn-ghost text-sl" onClick={onDelete}>
@@ -89,7 +117,11 @@ function TradeView() {
           />
         </div>
       )}
-      {trade && !editing && <TradeDetail t={trade} />}
+      {trade && !editing && <TradeDetail t={trade} onOpenChart={openChart} onAddOutcome={startEdit} />}
+
+      {trade && viewerIndex >= 0 && !editing && (
+        <ChartViewer charts={charts} index={viewerIndex} onIndex={showChart} onClose={closeViewer} />
+      )}
     </div>
   );
 }

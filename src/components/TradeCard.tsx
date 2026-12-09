@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import type { Trade } from "@/lib/types";
 import { chartUrl, dayOfWeek } from "@/lib/filters";
 import { ChartImg } from "./ChartImg";
-import { ChartLightbox } from "./ChartLightbox";
 
 const resultClass: Record<NonNullable<Trade["result"]>, string> = {
   TP: "bg-tp/15 text-tp",
@@ -67,7 +65,12 @@ function Clamped({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-/** Compact card for lists. Everything else is one tap away on the full trade view. */
+/**
+ * Compact card for lists. The whole card opens the trade page; tapping a
+ * chart thumbnail opens the trade page with that chart already in the viewer.
+ * Uses one real link stretched over the card (keyboard, middle-click and
+ * "open in new tab" all work), with the buttons layered above it.
+ */
 export function TradeCard({
   t,
   onEdit,
@@ -77,20 +80,18 @@ export function TradeCard({
   onEdit?: (t: Trade) => void;
   onDelete?: (t: Trade) => void;
 }) {
-  const [lightbox, setLightbox] = useState<number | null>(null);
   const href = tradeHref(t);
 
   return (
-    <article className="card p-4">
+    <article className="card group relative p-4 transition-colors hover:border-accent/60 focus-within:border-accent">
+      <Link href={href} className="absolute inset-0 z-0 rounded-lg focus:outline-none" aria-label={`Open trade from ${t.tradeDate}`} />
+
       <header className="mb-3 flex flex-wrap items-center gap-2">
         <TradeChips t={t} />
-        <span className="ml-auto flex items-center gap-1">
+        <span className="relative z-10 ml-auto flex items-center gap-1">
           <span className="rounded border border-border px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted" title="Which database holds this trade">
             {t.source}
           </span>
-          <Link href={href} className="rounded px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft">
-            Open
-          </Link>
           {onEdit && (
             <button className="rounded px-2 py-1 text-xs text-accent hover:bg-accent-soft" onClick={() => onEdit(t)}>
               {t.result ? "Edit" : "Add outcome"}
@@ -105,18 +106,17 @@ export function TradeCard({
       </header>
 
       {t.charts.length > 0 && (
-        <div className="mb-3 grid grid-cols-4 gap-2">
-          {t.charts.map((c, i) => (
-            <button
+        <div className="relative z-10 mb-3 grid grid-cols-4 gap-2">
+          {t.charts.map((c) => (
+            <Link
               key={c.id}
-              type="button"
-              onClick={() => setLightbox(i)}
-              className="group relative overflow-hidden rounded-md border border-border bg-background"
+              href={`${href}&chart=${encodeURIComponent(c.tf)}`}
+              className="relative overflow-hidden rounded-md border border-border bg-background transition-colors hover:border-accent"
               aria-label={`View ${c.tf} chart`}
             >
-              <ChartImg src={chartUrl(c.id, "thumb")} alt="" className="aspect-video w-full object-cover transition-opacity group-hover:opacity-90" />
+              <ChartImg src={chartUrl(c.id, "thumb")} alt="" className="aspect-video w-full object-cover" />
               <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">{c.tf}</span>
-            </button>
+            </Link>
           ))}
         </div>
       )}
@@ -132,13 +132,7 @@ export function TradeCard({
         </div>
       </div>
 
-      <Link href={href} className="mt-3 inline-block text-xs font-medium text-accent hover:underline">
-        Open full trade →
-      </Link>
-
-      {lightbox !== null && (
-        <ChartLightbox charts={t.charts} index={lightbox} onIndex={setLightbox} onClose={() => setLightbox(null)} />
-      )}
+      <span className="mt-3 inline-block text-xs font-medium text-accent group-hover:underline">Open trade →</span>
     </article>
   );
 }

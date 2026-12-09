@@ -332,3 +332,15 @@ body {
     display: none;
   }
 }
+
+/* Chart viewer: the next chart slides in from the side it came from. */
+@keyframes viewer-in-next { from { transform: translate3d(18%, 0, 0); opacity: 0.2; } to { transform: none; opacity: 1; } }
+@keyframes viewer-in-prev { from { transform: translate3d(-18%, 0, 0); opacity: 0.2; } to { transform: none; opacity: 1; } }
+.viewer-in-next { animation: viewer-in-next 240ms ease-out; }
+.viewer-in-prev { animation: viewer-in-prev 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-in-next,
+  .viewer-in-prev {
+    animation: none;
+  }
+}

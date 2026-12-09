@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { deleteTradeRequest, fetchTrades } from "@/lib/client";
 import type { Trade } from "@/lib/types";
 import { TradeForm } from "@/components/TradeForm";
-import { TradeCard } from "@/components/TradeCard";
+import { TradeCard, tradeHref } from "@/components/TradeCard";
 
 export default function JournalPage() {
   const [trades, setTrades] = useState<Trade[] | null>(null);
@@ -76,15 +76,15 @@ export default function JournalPage() {
         {pending.length > 0 && (
           <div className="card border-be/40 p-4">
             <h2 className="text-sm font-semibold">Waiting for their outcome ({pending.length})</h2>
-            <p className="mb-3 text-xs text-muted">Saved when you took them. Tap one to add the details, result and after-trade rating.</p>
+            <p className="mb-3 text-xs text-muted">Saved when you took them. Open one to add the details, result and after-trade rating.</p>
             <div className="flex flex-wrap gap-2">
               {pending.slice(0, 8).map((t) => (
-                <button key={t.id} onClick={() => startEdit(t)} className="btn-ghost text-xs">
+                <Link key={t.id} href={tradeHref(t)} className="btn-ghost text-xs">
                   {t.tradeDate}
                   {t.bias && <span>· {t.bias}</span>}
                   {t.conviction && <span className="text-muted">· {t.conviction === "Myself" ? "self" : "market"}</span>}
                   {t.ratingBefore != null && <span className="text-muted">· {t.ratingBefore}/10</span>}
-                </button>
+                </Link>
               ))}
             </div>
           </div>

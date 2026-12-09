@@ -42,7 +42,6 @@ function DataView() {
   const filtersOpen = filtersChoice ?? isWide;
   const [editing, setEditing] = useState<Trade | null>(null);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
 
   // Filters live in the URL so a filtered view can be bookmarked / shared.
   const filters = useMemo<TradeFilters>(() => {
@@ -117,6 +116,12 @@ function DataView() {
     } catch (e) {
       alert(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  function openRow(e: React.MouseEvent, t: Trade) {
+    if (window.getSelection()?.toString()) return; // selecting text, not opening
+    if (e.ctrlKey || e.metaKey) window.open(tradeHref(t), "_blank");
+    else router.push(tradeHref(t));
   }
 
   function startEdit(t: Trade) {
@@ -381,12 +386,21 @@ function DataView() {
             </thead>
             <tbody className="divide-y divide-border align-top">
               {rows.map((t, i) => {
-                const open = expanded === t.id;
-                const cell = open ? "whitespace-pre-wrap" : "line-clamp-2";
+                const cell = "line-clamp-2";
                 return (
-                  <tr key={t.id} className="cursor-pointer hover:bg-background/60" onClick={() => setExpanded(open ? null : t.id)}>
+                  <tr
+                    key={t.id}
+                    className="cursor-pointer hover:bg-background/60"
+                    onClick={(e) => openRow(e, t)}
+                    onAuxClick={(e) => e.button === 1 && window.open(tradeHref(t), "_blank")}
+                  >
                     <Td className="text-muted">{String(rows.length - i).padStart(2, "0")}</Td>
-                    <Td className="font-mono whitespace-nowrap">{t.tradeDate}</Td>
+                    <Td className="font-mono whitespace-nowrap">
+                      {/* A real link so keyboard users can reach each trade too. */}
+                      <Link href={tradeHref(t)} className="text-foreground hover:text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {t.tradeDate}
+                      </Link>
+                    </Td>
                     <Td>{dayOfWeek(t.tradeDate)}</Td>
                     <Td>{isoWeek(t.tradeDate)}</Td>
                     <Td className="font-mono whitespace-nowrap text-xs">
@@ -419,7 +433,6 @@ function DataView() {
                     <Td className="max-w-[140px]"><div className={cell}>{t.zone}</div></Td>
                     <Td className="text-[10px] uppercase text-muted">{t.source}</Td>
                     <Td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <Link href={tradeHref(t)} className="mr-2 text-xs font-medium text-accent hover:underline">Open</Link>
                       <button className="mr-2 text-xs text-accent hover:underline" onClick={() => startEdit(t)}>{t.result ? "Edit" : "Outcome"}</button>
                       <button className="text-xs text-sl hover:underline" onClick={() => onDelete(t)}>Delete</button>
                     </Td>
@@ -428,7 +441,7 @@ function DataView() {
               })}
             </tbody>
           </table>
-          <p className="px-3 py-2 text-[11px] text-muted">Tap a row to expand its full text. Scroll sideways for more columns.</p>
+          <p className="px-3 py-2 text-[11px] text-muted">Tap a row to open the trade. Scroll sideways for more columns.</p>
         </div>
       )}
     </div>
