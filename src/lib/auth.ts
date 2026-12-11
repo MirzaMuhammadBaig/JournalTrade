@@ -6,7 +6,7 @@
 // Uses Web Crypto only, so it runs in the proxy and in route handlers alike.
 
 export const SESSION_COOKIE = "tj_session";
-export const SESSION_DAYS = 30;
+export const SESSION_DAYS = 1;
 export const SIGNED_OUT_MESSAGE = "Your session has ended. Please sign in again.";
 
 const enc = new TextEncoder();

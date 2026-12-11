@@ -54,7 +54,7 @@ The whole app (every page and every API route) is behind a single-user login at 
 | `AUTH_PASSWORD` | Your password |
 | `AUTH_SECRET` | A long random string that signs the login cookie |
 
-After signing in you stay logged in for 30 days on that device (an HTTP-only, signed cookie). Changing `AUTH_USERNAME`, `AUTH_PASSWORD` or `AUTH_SECRET` signs out every device. If any of the three is missing, the app stays locked. The log-out button is the arrow icon in the header.
+After signing in you stay logged in for 1 day (24 hours) on that device (an HTTP-only, signed cookie). Changing `AUTH_USERNAME`, `AUTH_PASSWORD` or `AUTH_SECRET` signs out every device. If any of the three is missing, the app stays locked. The log-out button is the arrow icon in the header.
 
 The proxy (`src/proxy.ts`) redirects signed-out visitors to the login page, and every API route checks the session again itself. Chart images are cached privately in your browser only.
 
