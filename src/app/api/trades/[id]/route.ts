@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { deleteTrade, getTrade, updateTrade } from "@/lib/store";
 import { parseTradeInput } from "@/lib/validate";
+import { requireAuth } from "@/lib/require-auth";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,6 +14,8 @@ const fail = (e: unknown, status = 500) =>
   Response.json({ error: e instanceof Error ? e.message : String(e) }, { status });
 
 export async function GET(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   const { id } = await ctx.params;
   const source = sourceOf(req);
   if (!source) return fail("source query param required", 400);
@@ -26,6 +29,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 }
 
 export async function PUT(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   const { id } = await ctx.params;
   const source = sourceOf(req);
   if (!source) return fail("source query param required", 400);
@@ -45,6 +50,8 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   const { id } = await ctx.params;
   const source = sourceOf(req);
   if (!source) return fail("source query param required", 400);

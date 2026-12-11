@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createTrade, listTrades } from "@/lib/store";
 import { applyFilters, exportRow, filtersFromSearchParams, toCSV } from "@/lib/filters";
 import { parseTradeInput } from "@/lib/validate";
+import { requireAuth } from "@/lib/require-auth";
 
 function errorResponse(e: unknown, status = 500) {
   const message = e instanceof Error ? e.message : String(e);
@@ -12,6 +13,8 @@ function errorResponse(e: unknown, status = 500) {
 // Without `format` returns JSON { trades }. With `format=csv` or `format=json`
 // returns a downloadable file of the filtered trades, with links to their charts.
 export async function GET(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   try {
     const sp = req.nextUrl.searchParams;
     const filters = filtersFromSearchParams(sp);
@@ -43,6 +46,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   let input;
   try {
     input = parseTradeInput(await req.json());

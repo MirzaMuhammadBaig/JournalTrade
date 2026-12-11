@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 const links = [
   { href: "/", label: "Journal", short: "Journal" },
@@ -9,7 +10,34 @@ const links = [
   { href: "/db-status", label: "DB Status", short: "DB" },
 ] as const;
 
+function LogoutButton() {
+  const [busy, setBusy] = useState(false);
+  async function logout() {
+    setBusy(true);
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.replace("/login");
+  }
+  return (
+    <button
+      type="button"
+      onClick={logout}
+      disabled={busy}
+      aria-label="Log out"
+      title="Log out"
+      className="flex h-9 w-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-accent-soft hover:text-foreground disabled:opacity-50 sm:h-8 sm:w-8"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="M16 17l5-5-5-5" />
+        <path d="M21 12H9" />
+      </svg>
+    </button>
+  );
+}
+
 function Links({ path }: { path: string | null }) {
+  // Nothing to navigate to before signing in.
+  if (path === "/login") return null;
   return (
     <nav className="flex items-center gap-1">
       {links.map((l) => {
@@ -27,6 +55,7 @@ function Links({ path }: { path: string | null }) {
           </Link>
         );
       })}
+      {path != null && <LogoutButton />}
     </nav>
   );
 }

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { ALLOWED_MIME, chartBackend, createUpload } from "@/lib/charts";
+import { requireAuth } from "@/lib/require-auth";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -9,6 +10,8 @@ const fail = (message: string, status: number) => Response.json({ error: message
 // thumbnail to, straight into Cloudflare R2. 501 means R2 is not configured, and
 // the client then falls back to POST /api/charts.
 export async function POST(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   const backend = chartBackend();
   if (backend === "none") return fail("Chart uploads need MongoDB. Set MONGODB_URI.", 503);
   if (backend !== "r2") return fail("Direct upload is not configured", 501);

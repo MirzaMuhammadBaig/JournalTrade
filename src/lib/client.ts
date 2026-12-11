@@ -1,6 +1,10 @@
 import type { ChartMeta, ChartTf, Trade } from "./types";
 
 async function json<T>(res: Response): Promise<T> {
+  if (res.status === 401) {
+    // Session ended (expired, or password changed): go to login and come back here afterwards.
+    window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((j as { error?: string }).error || res.statusText);
   return j as T;

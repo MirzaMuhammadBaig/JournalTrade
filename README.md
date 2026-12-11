@@ -44,6 +44,20 @@ Either way MongoDB keeps a small record per chart (timeframe, size, R2 keys). Ch
 Add one by tapping a slot, dropping a file on it, or pasting a screenshot with Ctrl+V (it fills the slot you last tapped, otherwise the first empty one).
 
 
+## Login
+
+The whole app (every page and every API route) is behind a single-user login at `/login`. Credentials come only from environment variables, never from the code:
+
+| Variable | What it is |
+| --- | --- |
+| `AUTH_USERNAME` | Your username (not case-sensitive) |
+| `AUTH_PASSWORD` | Your password |
+| `AUTH_SECRET` | A long random string that signs the login cookie |
+
+After signing in you stay logged in for 30 days on that device (an HTTP-only, signed cookie). Changing `AUTH_USERNAME`, `AUTH_PASSWORD` or `AUTH_SECRET` signs out every device. If any of the three is missing, the app stays locked. The log-out button is the arrow icon in the header.
+
+The proxy (`src/proxy.ts`) redirects signed-out visitors to the login page, and every API route checks the session again itself. Chart images are cached privately in your browser only.
+
 ## Storage routing
 
 Neon (Postgres) is the primary database. Each write checks Neon's reported database size (cached for 60 s). Once it passes `NEON_OVERFLOW_MB` (default 460 MB, under the 512 MB free limit), new trades go to MongoDB instead. Reads always merge both databases, and each trade remembers where it lives, so edits and deletes go to the right place.

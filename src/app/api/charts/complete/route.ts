@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { ALLOWED_MIME, UploadError, chartBackend, completeUpload } from "@/lib/charts";
 import { CHART_TFS, type ChartTf } from "@/lib/types";
+import { requireAuth } from "@/lib/require-auth";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -9,6 +10,8 @@ const fail = (message: string, status: number) => Response.json({ error: message
 // Called after both direct uploads finish. Verifies the objects in R2, then
 // records the chart and replaces any older chart for that trade and timeframe.
 export async function POST(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   if (chartBackend() !== "r2") return fail("Direct upload is not configured", 501);
 
   let b: Record<string, unknown>;

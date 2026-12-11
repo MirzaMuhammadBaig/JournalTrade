@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { ALLOWED_MIME, MAX_FULL_BYTES, MAX_THUMB_BYTES, chartBackend, storeViaServer } from "@/lib/charts";
 import { CHART_TFS, type ChartTf } from "@/lib/types";
+import { requireAuth } from "@/lib/require-auth";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -9,6 +10,8 @@ const fail = (message: string, status: number) => Response.json({ error: message
 // Upload that passes through the app. Stores the bytes in R2 when configured (for
 // browsers that cannot reach R2 directly), otherwise in MongoDB. See ./presign.
 export async function POST(req: NextRequest) {
+  const denied = await requireAuth(req);
+  if (denied) return denied;
   if (chartBackend() === "none") return fail("Chart uploads need MongoDB. Set MONGODB_URI.", 503);
 
   let form: FormData;
