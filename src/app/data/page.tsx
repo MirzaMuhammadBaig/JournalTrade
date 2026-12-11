@@ -75,6 +75,13 @@ function DataView() {
 
   const rows = useMemo(() => (all ? applyFilters(all, filters) : []), [all, filters]);
 
+  // Dropdown choices come from what you have actually logged.
+  const pairs = useMemo(() => [...new Set((all ?? []).map((t) => t.pair).filter((p): p is string => !!p))].sort(), [all]);
+  const fibs = useMemo(
+    () => [...new Set((all ?? []).map((t) => t.fibLevel?.trim()).filter((p): p is string => !!p))].sort((a, b) => parseFloat(a) - parseFloat(b) || a.localeCompare(b)),
+    [all],
+  );
+
   const years = useMemo(
     () => Array.from(new Set((all ?? []).map((t) => t.tradeDate.slice(0, 4)))).sort().reverse(),
     [all],
@@ -232,6 +239,24 @@ function DataView() {
             </select>
           </div>
           <div>
+            <label className="label">Pair</label>
+            <select className="field" value={filters.pair ?? ""} onChange={(e) => setFilter("pair", e.target.value)}>
+              <option value="">All</option>
+              {pairs.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Fib level</label>
+            <select className="field" value={filters.fib ?? ""} onChange={(e) => setFilter("fib", e.target.value)}>
+              <option value="">All</option>
+              {fibs.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="label">Liquidity</label>
             <select className="field" value={filters.liquidity ?? ""} onChange={(e) => setFilter("liquidity", e.target.value)}>
               <option value="">All</option>
@@ -355,16 +380,18 @@ function DataView() {
 
       {rows.length > 0 && view === "table" && (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[1280px] text-left text-sm">
+          <table className="w-full min-w-[1400px] text-left text-sm">
             <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <Th>#</Th>
                 <Th>Date</Th>
+                <Th>Pair</Th>
                 <Th>Day</Th>
                 <Th>Wk</Th>
                 <Th>Time</Th>
                 <Th>Dir</Th>
                 <Th>Result</Th>
+                <Th>Fib</Th>
                 <Th>Liquidity</Th>
                 <Th>Convinced</Th>
                 <Th>Rating</Th>
@@ -401,6 +428,7 @@ function DataView() {
                         {t.tradeDate}
                       </Link>
                     </Td>
+                    <Td className="whitespace-nowrap font-semibold">{t.pair ?? "—"}</Td>
                     <Td>{dayOfWeek(t.tradeDate)}</Td>
                     <Td>{isoWeek(t.tradeDate)}</Td>
                     <Td className="font-mono whitespace-nowrap text-xs">
@@ -414,6 +442,7 @@ function DataView() {
                     <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : t.result === "BE" ? "text-be" : "text-muted"}`}>
                       {t.result ?? "Pending"}
                     </Td>
+                    <Td className="whitespace-nowrap tabular-nums">{t.fibLevel ?? "—"}</Td>
                     <Td>{t.liquidity ?? "—"}</Td>
                     <Td>{t.conviction ?? "—"}</Td>
                     <Td className="whitespace-nowrap" >

@@ -80,6 +80,7 @@ export default function JournalPage() {
             <div className="flex flex-wrap gap-2">
               {pending.slice(0, 8).map((t) => (
                 <Link key={t.id} href={tradeHref(t)} className="btn-ghost text-xs">
+                  {t.pair && <span className="font-semibold">{t.pair}</span>}
                   {t.tradeDate}
                   {t.bias && <span>· {t.bias}</span>}
                   {t.conviction && <span className="text-muted">· {t.conviction === "Myself" ? "self" : "market"}</span>}

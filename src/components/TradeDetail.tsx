@@ -124,7 +124,9 @@ export function TradeDetail({
           </div>
         )}
 
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Fact label="Pair" value={t.pair} />
+          <Fact label="Fib level" value={t.fibLevel} />
           <Fact label="Bias" value={t.bias} />
           <Fact label="Convinced by" value={t.conviction} />
           <Fact label="Liquidity" value={t.liquidity} />

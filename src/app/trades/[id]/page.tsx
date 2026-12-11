@@ -86,7 +86,7 @@ function TradeView() {
         <button onClick={back} className="btn-ghost">
           ← Back
         </button>
-        <h1 className="text-lg font-semibold tracking-tight">{trade ? formatTradeDate(trade.tradeDate) : "Trade"}</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{trade ? [trade.pair, formatTradeDate(trade.tradeDate)].filter(Boolean).join(" · ") : "Trade"}</h1>
         {trade && !editing && (
           <div className="ml-auto flex gap-2">
             <button className="btn-primary" onClick={startEdit}>

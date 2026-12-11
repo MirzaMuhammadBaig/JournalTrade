@@ -35,6 +35,11 @@ function formFromTrade(t: Trade): FormState {
 }
 
 const MISTAKE_TAGS = ["RM", "PF", "Bias", "EX"];
+const FIB_LEVELS = ["0.382", "0.5", "0.618", "0.705", "0.786", "0.886"];
+const COMMON_PAIRS = [
+  "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
+  "EURJPY", "GBPJPY", "EURGBP", "AUDJPY", "XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "NAS100", "US30", "SPX500",
+];
 const MARKET_READ = [
   { tf: "4H", strength: "strength4h", volume: "volume4h" },
   { tf: "1H", strength: "strength1h", volume: "volume1h" },
@@ -113,7 +118,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
       revokePreviews(changes);
       setChanges({});
-      if (!initial) setF({ ...emptyForm(), tradeDate, rr: f.rr });
+      if (!initial) setF({ ...emptyForm(), tradeDate, rr: f.rr, pair: f.pair });
       onSaved(
         saved,
         failed.length ? `Trade saved, but ${failed.length === 1 ? "a chart" : "some charts"} failed (${failed.join("; ")}). Edit the trade to try again.` : undefined,
@@ -187,6 +192,25 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
             <label className="label">Date</label>
             <input type="date" className="field" required value={tradeDate} onChange={(e) => set("tradeDate")(e.target.value)} />
           </div>
+          <div className="col-span-2">
+            <label className="label" htmlFor="pair">Pair</label>
+            <input
+              id="pair"
+              list="pair-options"
+              className="field uppercase placeholder:normal-case"
+              placeholder="e.g. EURUSD, XAUUSD"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              value={f.pair}
+              onChange={(e) => set("pair")(e.target.value)}
+            />
+            <datalist id="pair-options">
+              {COMMON_PAIRS.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </div>
           <div>
             <label className="label">Direction</label>
             {seg("direction", ["Buy", "Sell"], { Buy: "bg-tp text-white", Sell: "bg-sl text-white" })}
@@ -194,6 +218,32 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
           <div>
             <label className="label">Liquidity</label>
             {seg("liquidity", ["Internal", "External"])}
+          </div>
+          <div className="col-span-2">
+            <label className="label" htmlFor="fibLevel">Fib level</label>
+            <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Common fib levels">
+              {FIB_LEVELS.map((lvl) => (
+                <button
+                  type="button"
+                  key={lvl}
+                  aria-pressed={f.fibLevel === lvl}
+                  onClick={() => set("fibLevel")(f.fibLevel === lvl ? "" : lvl)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
+                    f.fibLevel === lvl ? "border-accent bg-accent text-white" : "border-border bg-card text-muted hover:border-accent hover:text-accent"
+                  }`}
+                >
+                  {lvl}
+                </button>
+              ))}
+            </div>
+            <input
+              id="fibLevel"
+              className="field"
+              inputMode="decimal"
+              placeholder="Tap a level or type, e.g. 0.618-0.786"
+              value={f.fibLevel}
+              onChange={(e) => set("fibLevel")(e.target.value)}
+            />
           </div>
           <div>
             <label className="label">Entry time</label>

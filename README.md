@@ -2,7 +2,7 @@
 
 A personal trading / backtest journal. Four pages:
 
-- **Journal** (`/`): when you take a trade, fill the three **Before the trade** fields (bias, who convinced you, rating before out of 10) and tap Add trade. It is saved with today's date as "Outcome pending". After it closes, open it and complete the rest: trade details (date, Buy/Sell, liquidity, times, R:R), market read (strength & momentum and volume on 4H / 1H / 5m), setup, charts, outcome (result, rating after) and the discipline check. Buy/Sell is required once a result is set. Every text box grows as you type.
+- **Journal** (`/`): when you take a trade, fill the three **Before the trade** fields (bias, who convinced you, rating before out of 10) and tap Add trade. It is saved with today's date as "Outcome pending". After it closes, open it and complete the rest: trade details (date, pair, Buy/Sell, liquidity, fib level, times, R:R), market read (strength & momentum and volume on 4H / 1H / 5m), setup, charts, outcome (result, rating after) and the discipline check. Buy/Sell is required once a result is set. Every text box grows as you type.
 - **Trade** (`/trades/:id`): the full trade with its 4H / 1H / 15m / 5m chart screenshots. Tap a chart to view it full screen (swipe or arrow keys to switch timeframe).
 - **Data** (`/data`): every trade, filterable by date parts, entry time, direction, result (incl. pending), liquidity, conviction, overtrade, minimum rating before / after, bias, mistake and free text. Table or card view, with average ratings in the summary. Download the *filtered* set as CSV or JSON, including links to each chart.
 - **DB Status** (`/db-status`): storage used in Neon and MongoDB, chart storage, and roughly how many more trades with charts will fit.

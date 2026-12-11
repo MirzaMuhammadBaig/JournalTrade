@@ -18,6 +18,7 @@ export function TradeChips({ t }: { t: Trade }) {
   const rated = t.ratingBefore != null || t.ratingAfter != null;
   return (
     <>
+      {t.pair && <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-xs font-bold tracking-wide">{t.pair}</span>}
       <span className="font-mono text-sm">{t.tradeDate}</span>
       <span className="text-xs text-muted">{dayOfWeek(t.tradeDate)}</span>
       {(t.entryTime || t.exitTime) && (
@@ -50,6 +51,7 @@ export function TradeChips({ t }: { t: Trade }) {
       {t.overtrade === true && <span className="rounded bg-sl/15 px-1.5 py-0.5 text-xs font-semibold text-sl">Overtrade</span>}
       {t.rr != null && <span className="text-xs text-muted">R:R {t.rr}</span>}
       {t.rrReached != null && <span className="text-xs text-muted">reached {t.rrReached}R</span>}
+      {t.fibLevel && <span className="text-xs text-muted">Fib {t.fibLevel}</span>}
       {t.bias && <span className="text-xs text-muted">· {t.bias}</span>}
     </>
   );

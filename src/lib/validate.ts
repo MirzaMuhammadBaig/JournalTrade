@@ -73,6 +73,13 @@ export function parseTradeInput(body: unknown): TradeInput {
     out[f.key] = value;
   }
 
+  // One spelling per pair, so filters and stats group correctly: "eur/usd" -> "EURUSD".
+  if (typeof out.pair === "string") {
+    const p = out.pair.toUpperCase().replace(/[\s/._-]+/g, "");
+    if (p.length > 20) throw new Error("Pair looks too long (e.g. EURUSD, XAUUSD)");
+    out.pair = p || null;
+  }
+
   // A trade can be logged before entry with just bias, conviction and rating,
   // but a finished trade must say which way it went.
   if (out.result !== null && out.direction === null) {

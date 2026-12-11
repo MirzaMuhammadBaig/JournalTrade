@@ -11,6 +11,8 @@ export type Trade = {
 
   // --- Trade details (completed after the trade) ---
   tradeDate: string; // YYYY-MM-DD, defaults to the day it was logged
+  pair: string | null; // e.g. EURUSD, XAUUSD (stored upper-case, no slash)
+  fibLevel: string | null; // entry fib level, e.g. 0.618, 0.705, or a range like 0.618-0.786
   entryTime: string | null; // HH:MM
   direction: "Buy" | "Sell" | null; // required once a result is set
   rr: number | null; // planned R:R
@@ -76,6 +78,8 @@ export type TradeFilters = {
   direction?: string;
   result?: string; // TP | SL | BE | Pending
   liquidity?: string;
+  pair?: string; // exact pair, e.g. EURUSD
+  fib?: string; // exact fib level as written, e.g. 0.618
   conviction?: string;
   overtrade?: string; // Yes | No
   ratingBeforeMin?: string; // 1-10

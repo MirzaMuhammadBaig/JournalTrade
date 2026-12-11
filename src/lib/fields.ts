@@ -17,9 +17,11 @@ type FieldDef = {
 export const TRADE_FIELDS = [
   // Before the trade
   { key: "tradeDate", column: "trade_date", kind: "date", label: "Date", required: true },
+  { key: "pair", column: "pair", kind: "text", label: "Pair" },
   { key: "entryTime", column: "entry_time", kind: "time", label: "Entry Time" },
   { key: "direction", column: "direction", kind: "enum", label: "Buy/Sell", options: ["Buy", "Sell"] }, // required with a result (validate.ts)
   { key: "rr", column: "rr", kind: "number", label: "R:R" },
+  { key: "fibLevel", column: "fib_level", kind: "text", label: "Fib Level" },
   { key: "bias", column: "bias", kind: "text", label: "Bias" },
   { key: "liquidity", column: "liquidity", kind: "enum", label: "Liquidity", options: ["Internal", "External"] },
   { key: "conviction", column: "conviction", kind: "enum", label: "Convinced By", options: ["Myself", "Market"] },
