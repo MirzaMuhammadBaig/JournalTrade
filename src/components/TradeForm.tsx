@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { TRADE_FIELDS } from "@/lib/fields";
+import { TRADE_FIELDS, fieldHint, fieldQuestion } from "@/lib/fields";
 import type { ChartTf, Trade, TradeInput } from "@/lib/types";
 import { deleteChartRequest, fetchTrade, uploadChart } from "@/lib/client";
 import { GrowTextarea } from "./GrowTextarea";
@@ -35,11 +35,6 @@ function formFromTrade(t: Trade): FormState {
 }
 
 const MISTAKE_TAGS = ["RM", "PF", "Bias", "EX"];
-const FIB_LEVELS = ["0.382", "0.5", "0.618", "0.705", "0.786", "0.886"];
-const COMMON_PAIRS = [
-  "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
-  "EURJPY", "GBPJPY", "EURGBP", "AUDJPY", "XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "NAS100", "US30", "SPX500",
-];
 const MARKET_READ = [
   { tf: "4H", strength: "strength4h", volume: "volume4h" },
   { tf: "1H", strength: "strength1h", volume: "volume1h" },
@@ -118,7 +113,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
       revokePreviews(changes);
       setChanges({});
-      if (!initial) setF({ ...emptyForm(), tradeDate, rr: f.rr, pair: f.pair });
+      if (!initial) setF({ ...emptyForm(), tradeDate, rr: f.rr });
       onSaved(
         saved,
         failed.length ? `Trade saved, but ${failed.length === 1 ? "a chart" : "some charts"} failed (${failed.join("; ")}). Edit the trade to try again.` : undefined,
@@ -150,6 +145,21 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
     </div>
   );
 
+  /** Text box whose wording comes from the field registry, so the app and the downloads match. */
+  const field = (k: FieldKey, placeholder?: string, className?: string) => {
+    const hint = fieldHint(k);
+    return (
+      <div className={className}>
+        <label className="label">
+          {fieldQuestion(k)}
+          {hint && <span className="ml-1 font-normal">{hint}</span>}
+        </label>
+        <GrowTextarea placeholder={placeholder} value={f[k]} onChange={set(k)} />
+      </div>
+    );
+  };
+
+  /** Text box with its own short label, used where a surrounding box already gives the context. */
   const text = (k: FieldKey, label: ReactNode, placeholder?: string, className?: string) => (
     <div className={className}>
       <label className="label">{label}</label>
@@ -161,7 +171,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <Section title="Before the trade" hint="When you take the trade, fill these three and tap Add trade. Complete the rest after it closes.">
+      <Section title="Before the trade" hint="Fill these three when you take the trade, then tap Add trade. Complete the rest once it closes.">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             <label className="label">Bias</label>
@@ -173,7 +183,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
             </datalist>
           </div>
           <div>
-            <label className="label">Who convinced you to take the trade?</label>
+            <label className="label">{fieldQuestion("conviction")}</label>
             {seg("conviction", ["Myself", "Market"], { Myself: "bg-be text-white", Market: "bg-accent text-white" })}
           </div>
           <div className="md:col-span-2">
@@ -192,25 +202,6 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
             <label className="label">Date</label>
             <input type="date" className="field" required value={tradeDate} onChange={(e) => set("tradeDate")(e.target.value)} />
           </div>
-          <div className="col-span-2">
-            <label className="label" htmlFor="pair">Pair</label>
-            <input
-              id="pair"
-              list="pair-options"
-              className="field uppercase placeholder:normal-case"
-              placeholder="e.g. EURUSD, XAUUSD"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              value={f.pair}
-              onChange={(e) => set("pair")(e.target.value)}
-            />
-            <datalist id="pair-options">
-              {COMMON_PAIRS.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
-          </div>
           <div>
             <label className="label">Direction</label>
             {seg("direction", ["Buy", "Sell"], { Buy: "bg-tp text-white", Sell: "bg-sl text-white" })}
@@ -218,32 +209,6 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
           <div>
             <label className="label">Liquidity</label>
             {seg("liquidity", ["Internal", "External"])}
-          </div>
-          <div className="col-span-2">
-            <label className="label" htmlFor="fibLevel">Fib level</label>
-            <div className="mb-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Common fib levels">
-              {FIB_LEVELS.map((lvl) => (
-                <button
-                  type="button"
-                  key={lvl}
-                  aria-pressed={f.fibLevel === lvl}
-                  onClick={() => set("fibLevel")(f.fibLevel === lvl ? "" : lvl)}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
-                    f.fibLevel === lvl ? "border-accent bg-accent text-white" : "border-border bg-card text-muted hover:border-accent hover:text-accent"
-                  }`}
-                >
-                  {lvl}
-                </button>
-              ))}
-            </div>
-            <input
-              id="fibLevel"
-              className="field"
-              inputMode="decimal"
-              placeholder="Tap a level or type, e.g. 0.618-0.786"
-              value={f.fibLevel}
-              onChange={(e) => set("fibLevel")(e.target.value)}
-            />
           </div>
           <div>
             <label className="label">Entry time</label>
@@ -258,7 +223,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
             <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="2" value={f.rr} onChange={(e) => set("rr")(e.target.value)} />
           </div>
           <div>
-            <label className="label">RR reached before SL</label>
+            <label className="label">{fieldQuestion("rrReached")}</label>
             <input type="number" step="0.1" inputMode="decimal" className="field" placeholder="—" value={f.rrReached} onChange={(e) => set("rrReached")(e.target.value)} />
           </div>
         </div>
@@ -269,7 +234,7 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
           {MARKET_READ.map((m) => (
             <div key={m.tf} className="space-y-2 rounded-lg border border-border p-3">
               <div className="text-xs font-semibold">{m.tf}</div>
-              {text(m.strength, "Strength & momentum", "e.g. Strong bearish impulse, shallow pullbacks")}
+              {text(m.strength, "Strength and momentum", "e.g. Strong bearish push, shallow pullbacks")}
               {text(m.volume, "Volume", "e.g. Rising on the drop, drying up on pullbacks")}
             </div>
           ))}
@@ -278,10 +243,10 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
 
       <Section title="Setup">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {text("slPlacement", "SL placement", "e.g. Beyond 0.3 pips")}
-          {text("confirmation", "Confirmation", "e.g. 5 min small pullbacks, CHOCH, 15 min candle closing")}
-          {text("extraConfirmation", "Extra confirmation taken?", "e.g. 15 min candle close / No")}
-          {text("zone", "Zone", "e.g. 1H supply, 15m demand")}
+          {field("slPlacement", "e.g. Just beyond the 0.3 pip level")}
+          {field("confirmation", "e.g. Small pullbacks on the 5m, CHOCH, 15m candle close")}
+          {field("extraConfirmation", "e.g. Waited for the 15m candle to close, or No")}
+          {field("zone", "e.g. 1H supply, 15m demand")}
         </div>
       </Section>
 
@@ -313,44 +278,22 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {text(
-            "priceAction",
-            <>
-              Price action after entry <span className="font-normal">(did it hit 1:1, come back to BE, direct 1:2, stall in profit…)</span>
-            </>,
-            "Write as much as you need. The box grows with you.",
-            "md:col-span-2",
-          )}
-          {text("sweep", "SL/TP just swept? Market make Faah?", "e.g. Market swept TP by a few pips then reversed", "md:col-span-2")}
+          {field("priceAction", "Write as much as you need. The box grows as you type.", "md:col-span-2")}
+          {field("sweep", "e.g. Price swept TP by a few pips, then reversed", "md:col-span-2")}
         </div>
       </Section>
 
       <Section title="Discipline check">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {text(
-            "panicCut",
-            "Can you not hold your trade and cut in panic to save the running profit instead of cutting for any genuine reason?",
-            "Yes / No, and what happened",
-            "md:col-span-2",
-          )}
-          {text(
-            "missedCut",
-            "Can you not cut your trade according to rule or after seeing any genuine reason to cut?",
-            "Yes / No, and what happened",
-            "md:col-span-2",
-          )}
-          {text(
-            "fomoEntry",
-            "Did you take early entry according to the market and fell prey to FOMO?",
-            "Yes / No, and what happened",
-            "md:col-span-2",
-          )}
+          {field("panicCut", "Yes or no, and what happened", "md:col-span-2")}
+          {field("missedCut", "Yes or no, and what happened", "md:col-span-2")}
+          {field("fomoEntry", "Yes or no, and what happened", "md:col-span-2")}
           <div>
-            <label className="label">Did you do overtrade?</label>
+            <label className="label">{fieldQuestion("overtrade")}</label>
             {seg("overtrade", ["Yes", "No"], { Yes: "bg-sl text-white", No: "bg-tp text-white" })}
           </div>
           <div className="md:col-start-1">
-            <label className="label">What I did wrong</label>
+            <label className="label">{fieldQuestion("mistake")}</label>
             <div className="mb-1.5 flex flex-wrap gap-1.5">
               {MISTAKE_TAGS.map((t) => (
                 <button
@@ -363,9 +306,9 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
                 </button>
               ))}
             </div>
-            <GrowTextarea placeholder="RM / PF / Bias / EX or anything else" value={f.mistake} onChange={set("mistake")} />
+            <GrowTextarea placeholder="RM, PF, Bias, EX, or anything else" value={f.mistake} onChange={set("mistake")} />
           </div>
-          {text("notes", "Notes", "Anything else worth remembering", "md:self-end")}
+          {field("notes", "Anything else worth remembering", "md:self-end")}
         </div>
       </Section>
 

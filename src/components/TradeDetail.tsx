@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { Trade } from "@/lib/types";
+import type { Trade, TradeInput } from "@/lib/types";
+import { fieldHint, fieldQuestion } from "@/lib/fields";
 import { chartUrl } from "@/lib/filters";
 import { ChartImg } from "./ChartImg";
 
@@ -27,13 +28,30 @@ function Section({ title, show = true, children }: { title: string; show?: boole
 }
 
 /** A question (or label) with its answer, sized for comfortable reading. */
-function Answer({ q, a }: { q: ReactNode; a: string | null }) {
+function Answer({ q, a, wide }: { q: ReactNode; a: string | null; wide?: boolean }) {
   if (!filled(a)) return null;
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${wide ? "md:col-span-2" : ""}`}>
       <dt className="text-xs font-medium leading-snug text-muted">{q}</dt>
       <dd className="mt-1 max-w-prose whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{a}</dd>
     </div>
+  );
+}
+
+/** An answer whose question comes from the field registry, so it matches the form and the downloads. */
+function Field({ k, value, wide }: { k: keyof TradeInput; value: string | null; wide?: boolean }) {
+  const hint = fieldHint(k);
+  return (
+    <Answer
+      q={
+        <>
+          {fieldQuestion(k)}
+          {hint && <span className="ml-1 font-normal opacity-80">{hint}</span>}
+        </>
+      }
+      a={value}
+      wide={wide}
+    />
   );
 }
 
@@ -117,21 +135,19 @@ export function TradeDetail({
 
         {!t.result && onAddOutcome && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-be/40 bg-be/10 px-3 py-2.5">
-            <p className="text-sm">The result, details and your after-trade rating have not been added yet.</p>
+            <p className="text-sm">The result, the trade details and your after-trade rating have not been added yet.</p>
             <button className="btn-primary" onClick={onAddOutcome}>
               Add outcome
             </button>
           </div>
         )}
 
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Fact label="Pair" value={t.pair} />
-          <Fact label="Fib level" value={t.fibLevel} />
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Fact label="Bias" value={t.bias} />
           <Fact label="Convinced by" value={t.conviction} />
           <Fact label="Liquidity" value={t.liquidity} />
           <Fact label="Planned R:R" value={t.rr != null ? `1 : ${t.rr}` : null} />
-          <Fact label="RR reached" value={t.rrReached != null ? `${t.rrReached}R` : null} />
+          <Fact label="R:R reached" value={t.rrReached != null ? `${t.rrReached}R` : null} />
           <Fact label="Overtrade" value={t.overtrade == null ? null : t.overtrade ? "Yes" : "No"} tone={t.overtrade ? "text-sl" : t.overtrade === false ? "text-tp" : ""} />
         </dl>
 
@@ -161,7 +177,7 @@ export function TradeDetail({
             >
               <div className="flex items-center justify-between px-3 py-2 text-xs">
                 <span className="rounded bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent">{c.tf}</span>
-                <span className="text-muted group-hover:text-accent">Tap to view & zoom</span>
+                <span className="text-muted group-hover:text-accent">Tap to view and zoom</span>
               </div>
               <ChartImg src={chartUrl(c.id)} alt={`${c.tf} chart`} width={c.width} height={c.height} className="h-auto w-full" />
             </button>
@@ -177,7 +193,7 @@ export function TradeDetail({
               <div className="mb-2 inline-block rounded bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent">{r.tf}</div>
               {filled(r.s) || filled(r.v) ? (
                 <dl className="space-y-3">
-                  <Answer q="Strength & momentum" a={r.s} />
+                  <Answer q="Strength and momentum" a={r.s} />
                   <Answer q="Volume" a={r.v} />
                 </dl>
               ) : (
@@ -190,34 +206,34 @@ export function TradeDetail({
 
       <Section title="Setup" show={[t.slPlacement, t.confirmation, t.extraConfirmation, t.zone].some(filled)}>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-          <Answer q="SL placement" a={t.slPlacement} />
-          <Answer q="Confirmation" a={t.confirmation} />
-          <Answer q="Extra confirmation taken?" a={t.extraConfirmation} />
-          <Answer q="Zone" a={t.zone} />
+          <Field k="slPlacement" value={t.slPlacement} />
+          <Field k="confirmation" value={t.confirmation} />
+          <Field k="extraConfirmation" value={t.extraConfirmation} />
+          <Field k="zone" value={t.zone} />
         </dl>
       </Section>
 
-      <Section title="After the trade" show={[t.priceAction, t.sweep].some(filled)}>
+      <Section title="Outcome" show={[t.priceAction, t.sweep].some(filled)}>
         <dl className="space-y-4">
-          <Answer q="Price action after entry" a={t.priceAction} />
-          <Answer q="SL/TP just swept? Market make Faah?" a={t.sweep} />
+          <Field k="priceAction" value={t.priceAction} wide />
+          <Field k="sweep" value={t.sweep} wide />
         </dl>
       </Section>
 
       <Section title="Discipline check" show={[t.panicCut, t.missedCut, t.fomoEntry, t.mistake].some(filled) || t.overtrade != null}>
         <dl className="space-y-4">
-          <Answer q="Can you not hold your trade and cut in panic to save the running profit instead of cutting for any genuine reason?" a={t.panicCut} />
-          <Answer q="Can you not cut your trade according to rule or after seeing any genuine reason to cut?" a={t.missedCut} />
-          <Answer q="Did you take early entry according to the market and fell prey to FOMO?" a={t.fomoEntry} />
+          <Field k="panicCut" value={t.panicCut} wide />
+          <Field k="missedCut" value={t.missedCut} wide />
+          <Field k="fomoEntry" value={t.fomoEntry} wide />
           {t.overtrade != null && (
             <div>
-              <dt className="text-xs font-medium text-muted">Did you do overtrade?</dt>
+              <dt className="text-xs font-medium text-muted">{fieldQuestion("overtrade")}</dt>
               <dd className={`mt-1 text-[15px] font-semibold ${t.overtrade ? "text-sl" : "text-tp"}`}>{t.overtrade ? "Yes" : "No"}</dd>
             </div>
           )}
           {filled(t.mistake) && (
             <div>
-              <dt className="text-xs font-medium text-muted">What I did wrong</dt>
+              <dt className="text-xs font-medium text-muted">{fieldQuestion("mistake")}</dt>
               <dd className="mt-1.5">
                 {mistakes.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap gap-1.5">

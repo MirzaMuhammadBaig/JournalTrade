@@ -8,6 +8,7 @@ import { DAY_NAMES, FILTER_KEYS, MONTH_NAMES, applyFilters, dayOfWeek, isoWeek }
 import { deleteTradeRequest, fetchTrades } from "@/lib/client";
 import { TradeCard, tradeHref } from "@/components/TradeCard";
 import { TradeForm } from "@/components/TradeForm";
+import { DownloadMenu } from "@/components/DownloadMenu";
 
 const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -75,13 +76,6 @@ function DataView() {
 
   const rows = useMemo(() => (all ? applyFilters(all, filters) : []), [all, filters]);
 
-  // Dropdown choices come from what you have actually logged.
-  const pairs = useMemo(() => [...new Set((all ?? []).map((t) => t.pair).filter((p): p is string => !!p))].sort(), [all]);
-  const fibs = useMemo(
-    () => [...new Set((all ?? []).map((t) => t.fibLevel?.trim()).filter((p): p is string => !!p))].sort((a, b) => parseFloat(a) - parseFloat(b) || a.localeCompare(b)),
-    [all],
-  );
-
   const years = useMemo(
     () => Array.from(new Set((all ?? []).map((t) => t.tradeDate.slice(0, 4)))).sort().reverse(),
     [all],
@@ -107,7 +101,7 @@ function DataView() {
     };
   }, [rows]);
 
-  const exportHref = (format: "csv" | "json") => {
+  const exportHref = (format: string) => {
     const q = new URLSearchParams(sp.toString());
     q.set("format", format);
     return `/api/trades?${q.toString()}`;
@@ -239,24 +233,6 @@ function DataView() {
             </select>
           </div>
           <div>
-            <label className="label">Pair</label>
-            <select className="field" value={filters.pair ?? ""} onChange={(e) => setFilter("pair", e.target.value)}>
-              <option value="">All</option>
-              {pairs.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label">Fib level</label>
-            <select className="field" value={filters.fib ?? ""} onChange={(e) => setFilter("fib", e.target.value)}>
-              <option value="">All</option>
-              {fibs.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-          <div>
             <label className="label">Liquidity</label>
             <select className="field" value={filters.liquidity ?? ""} onChange={(e) => setFilter("liquidity", e.target.value)}>
               <option value="">All</option>
@@ -342,15 +318,8 @@ function DataView() {
               </button>
             ))}
           </div>
-          <div className="ml-auto flex gap-2">
-            <a className="btn-ghost" href={exportHref("csv")} download>
-              <span className="sm:hidden">CSV</span>
-              <span className="hidden sm:inline">Download CSV</span>
-            </a>
-            <a className="btn-ghost" href={exportHref("json")} download>
-              <span className="sm:hidden">JSON</span>
-              <span className="hidden sm:inline">Download JSON</span>
-            </a>
+          <div className="ml-auto">
+            <DownloadMenu href={exportHref} count={rows.length} />
           </div>
         </div>
       </section>
@@ -380,18 +349,16 @@ function DataView() {
 
       {rows.length > 0 && view === "table" && (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[1400px] text-left text-sm">
+          <table className="w-full min-w-[1280px] text-left text-sm">
             <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <Th>#</Th>
                 <Th>Date</Th>
-                <Th>Pair</Th>
                 <Th>Day</Th>
                 <Th>Wk</Th>
                 <Th>Time</Th>
                 <Th>Dir</Th>
                 <Th>Result</Th>
-                <Th>Fib</Th>
                 <Th>Liquidity</Th>
                 <Th>Convinced</Th>
                 <Th>Rating</Th>
@@ -428,7 +395,6 @@ function DataView() {
                         {t.tradeDate}
                       </Link>
                     </Td>
-                    <Td className="whitespace-nowrap font-semibold">{t.pair ?? "—"}</Td>
                     <Td>{dayOfWeek(t.tradeDate)}</Td>
                     <Td>{isoWeek(t.tradeDate)}</Td>
                     <Td className="font-mono whitespace-nowrap text-xs">
@@ -442,7 +408,6 @@ function DataView() {
                     <Td className={`font-semibold ${t.result === "TP" ? "text-tp" : t.result === "SL" ? "text-sl" : t.result === "BE" ? "text-be" : "text-muted"}`}>
                       {t.result ?? "Pending"}
                     </Td>
-                    <Td className="whitespace-nowrap tabular-nums">{t.fibLevel ?? "—"}</Td>
                     <Td>{t.liquidity ?? "—"}</Td>
                     <Td>{t.conviction ?? "—"}</Td>
                     <Td className="whitespace-nowrap" >

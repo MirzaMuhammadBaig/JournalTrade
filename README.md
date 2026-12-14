@@ -2,14 +2,28 @@
 
 A personal trading / backtest journal. Four pages:
 
-- **Journal** (`/`): when you take a trade, fill the three **Before the trade** fields (bias, who convinced you, rating before out of 10) and tap Add trade. It is saved with today's date as "Outcome pending". After it closes, open it and complete the rest: trade details (date, pair, Buy/Sell, liquidity, fib level, times, R:R), market read (strength & momentum and volume on 4H / 1H / 5m), setup, charts, outcome (result, rating after) and the discipline check. Buy/Sell is required once a result is set. Every text box grows as you type.
+- **Journal** (`/`): when you take a trade, fill the three **Before the trade** fields (bias, who convinced you, rating before out of 10) and tap Add trade. It is saved with today's date as "Outcome pending". After it closes, open it and complete the rest: trade details (date, Buy/Sell, liquidity, times, R:R), market read (strength & momentum and volume on 4H / 1H / 5m), setup, charts, outcome (result, rating after) and the discipline check. Buy/Sell is required once a result is set. Every text box grows as you type.
 - **Trade** (`/trades/:id`): the full trade with its 4H / 1H / 15m / 5m chart screenshots. Tap a chart to view it full screen (swipe or arrow keys to switch timeframe).
-- **Data** (`/data`): every trade, filterable by date parts, entry time, direction, result (incl. pending), liquidity, conviction, overtrade, minimum rating before / after, bias, mistake and free text. Table or card view, with average ratings in the summary. Download the *filtered* set as CSV or JSON, including links to each chart.
+- **Data** (`/data`): every trade, filterable by date parts, entry time, direction, result (incl. pending), liquidity, conviction, overtrade, minimum rating before / after, bias, mistake and free text. Table or card view, with average ratings in the summary. Download the *filtered* set as Excel, PDF, Word, CSV or JSON, with links to each chart.
 - **DB Status** (`/db-status`): storage used in Neon and MongoDB, chart storage, and roughly how many more trades with charts will fit.
+
+## Downloads
+
+The **Download** button on the Data page saves whatever the filters currently show:
+
+| Format | What you get |
+| --- | --- |
+| Excel (.xlsx) | One row per trade, one column per field, with column widths and a filter row |
+| PDF (.pdf) | A report, one trade per page, grouped the same way as the trade page |
+| Word (.docx) | The same report, editable, with clickable chart links |
+| CSV (.csv) | A plain table any app can open |
+| JSON (.json) | The raw values, for backups |
+
+Charts are linked rather than embedded, because they are stored as WebP, which Word and PDF cannot display. The links open in the journal, so you need to be signed in.
 
 ## Fields
 
-Every field is defined once in `src/lib/fields.ts`. Validation, the Neon columns (added automatically on first request), MongoDB normalisation, exports and search all read from that list, so a new field is one entry there plus its input in `TradeForm`.
+Every field is defined once in `src/lib/fields.ts`, including the question shown in the app. Validation, the Neon columns (added automatically on first request), MongoDB normalisation, every download and the text search all read from that list, so a new field is one entry there plus its input in `TradeForm`, and the wording can never drift between the form, the trade page and the downloads.
 
 ## Chart screenshots
 
@@ -89,7 +103,7 @@ The Neon Vercel integration can also inject `DATABASE_URL` automatically if you 
 
 | Method | Route | Notes |
 | --- | --- | --- |
-| GET | `/api/trades` | JSON list (with chart metadata). Accepts every filter as a query param. Add `format=csv` or `format=json` for a download. |
+| GET | `/api/trades` | JSON list (with chart metadata). Accepts every filter as a query param. Add `format=` `xlsx`, `pdf`, `docx`, `csv` or `json` for a download. |
 | POST | `/api/trades` | Create. Body is the trade fields; `tradeDate` (YYYY-MM-DD) and `direction` (Buy/Sell) are required, everything else is optional. |
 | GET | `/api/trades/:id?source=neon\|mongo` | One trade with its charts. |
 | PUT | `/api/trades/:id?source=neon\|mongo` | Update (full replace of the fields). |

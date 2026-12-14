@@ -75,12 +75,11 @@ export default function JournalPage() {
 
         {pending.length > 0 && (
           <div className="card border-be/40 p-4">
-            <h2 className="text-sm font-semibold">Waiting for their outcome ({pending.length})</h2>
-            <p className="mb-3 text-xs text-muted">Saved when you took them. Open one to add the details, result and after-trade rating.</p>
+            <h2 className="text-sm font-semibold">Waiting for an outcome ({pending.length})</h2>
+            <p className="mb-3 text-xs text-muted">Saved when you took them. Open one to add its details, result and after-trade rating.</p>
             <div className="flex flex-wrap gap-2">
               {pending.slice(0, 8).map((t) => (
                 <Link key={t.id} href={tradeHref(t)} className="btn-ghost text-xs">
-                  {t.pair && <span className="font-semibold">{t.pair}</span>}
                   {t.tradeDate}
                   {t.bias && <span>· {t.bias}</span>}
                   {t.conviction && <span className="text-muted">· {t.conviction === "Myself" ? "self" : "market"}</span>}

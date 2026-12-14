@@ -9,9 +9,20 @@ function errorResponse(e: unknown, status = 500) {
   return Response.json({ error: message }, { status });
 }
 
-// GET /api/trades?year=2026&month=9&format=csv|json
-// Without `format` returns JSON { trades }. With `format=csv` or `format=json`
-// returns a downloadable file of the filtered trades, with links to their charts.
+const DOWNLOADS = {
+  csv: { ext: "csv", type: "text/csv; charset=utf-8" },
+  json: { ext: "json", type: "application/json; charset=utf-8" },
+  xlsx: { ext: "xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+  docx: { ext: "docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  pdf: { ext: "pdf", type: "application/pdf" },
+} as const;
+
+export type DownloadFormat = keyof typeof DOWNLOADS;
+const isDownload = (v: string | null): v is DownloadFormat => v !== null && v in DOWNLOADS;
+
+// GET /api/trades?year=2026&month=9&format=csv|json|xlsx|docx|pdf
+// Without `format` returns JSON { trades } for the app. With `format` returns a
+// downloadable file of the filtered trades, with links to their charts.
 export async function GET(req: NextRequest) {
   const denied = await requireAuth(req);
   if (denied) return denied;
@@ -20,26 +31,38 @@ export async function GET(req: NextRequest) {
     const filters = filtersFromSearchParams(sp);
     const trades = applyFilters(await listTrades(), filters);
     const format = sp.get("format");
-    const stamp = new Date().toISOString().slice(0, 10);
-    const origin = req.nextUrl.origin;
+    if (!isDownload(format)) return Response.json({ trades });
 
-    if (format === "csv") {
-      return new Response(toCSV(trades, origin), {
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="trades-${stamp}.csv"`,
-        },
-      });
+    const origin = req.nextUrl.origin;
+    // The heavy document libraries load only for the format actually asked for.
+    let body: string | Uint8Array;
+    switch (format) {
+      case "csv":
+        body = toCSV(trades, origin);
+        break;
+      case "json":
+        body = JSON.stringify(trades.map((t) => exportRow(t, origin)), null, 2);
+        break;
+      case "xlsx":
+        body = (await import("@/lib/export/xlsx")).buildXlsx(trades, origin);
+        break;
+      case "docx":
+        body = await (await import("@/lib/export/docx")).buildDocx(trades, filters, origin);
+        break;
+      case "pdf":
+        body = await (await import("@/lib/export/pdf")).buildPdf(trades, filters, origin);
+        break;
     }
-    if (format === "json") {
-      return new Response(JSON.stringify(trades.map((t) => exportRow(t, origin)), null, 2), {
-        headers: {
-          "Content-Type": "application/json",
-          "Content-Disposition": `attachment; filename="trades-${stamp}.json"`,
-        },
-      });
-    }
-    return Response.json({ trades });
+
+    const { ext, type } = DOWNLOADS[format];
+    const stamp = new Date().toISOString().slice(0, 10);
+    return new Response(body as BodyInit, {
+      headers: {
+        "Content-Type": type,
+        "Content-Disposition": `attachment; filename="trade-journal-${stamp}.${ext}"`,
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (e) {
     return errorResponse(e);
   }
