@@ -26,9 +26,11 @@ export type Trade = {
 
   // Setup
   slPlacement: string | null;
+  slSize: string | null; // how big the stop was, in whatever unit you use
   confirmation: string | null;
   extraConfirmation: string | null;
   zone: string | null;
+  aPlus: boolean | null; // was this an A+ setup?
 
   // --- After the trade ---
   exitTime: string | null; // HH:MM
@@ -37,12 +39,16 @@ export type Trade = {
   ratingAfter: number | null; // 1-10, set once the trade is done
   priceAction: string | null; // did it hit 1:1, come back to BE, direct 1:2...
   sweep: string | null; // SL/TP just swept? market make Faah?
+  afterExit: string | null; // what the market did once you were out
 
   // Discipline check
   panicCut: string | null; // cut in panic to save running profit, no genuine reason?
   missedCut: string | null; // failed to cut by rule / after a genuine reason?
   fomoEntry: string | null; // early entry, fell prey to FOMO?
   overtrade: boolean | null;
+  doubt: boolean | null; // did you have doubt about the trade?
+  doubtReason: string | null;
+  ruleDeviation: string | null; // special rule used, or a step away from the plan
   mistake: string | null; // What I did wrong: RM/PF/Bias/EX/other
   notes: string | null;
 
@@ -78,6 +84,8 @@ export type TradeFilters = {
   liquidity?: string;
   conviction?: string;
   overtrade?: string; // Yes | No
+  aPlus?: string; // Yes | No
+  doubt?: string; // Yes | No
   ratingBeforeMin?: string; // 1-10
   ratingAfterMin?: string; // 1-10
   bias?: string;

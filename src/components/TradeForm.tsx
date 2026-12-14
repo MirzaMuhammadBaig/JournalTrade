@@ -244,9 +244,14 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
       <Section title="Setup">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {field("slPlacement", "e.g. Just beyond the 0.3 pip level")}
+          {field("slSize", "e.g. 12 pips, 30 points, 0.4%")}
           {field("confirmation", "e.g. Small pullbacks on the 5m, CHOCH, 15m candle close")}
           {field("extraConfirmation", "e.g. Waited for the 15m candle to close, or No")}
           {field("zone", "e.g. 1H supply, 15m demand")}
+          <div>
+            <label className="label">{fieldQuestion("aPlus")}</label>
+            {seg("aPlus", ["Yes", "No"], { Yes: "bg-tp text-white", No: "bg-sl text-white" })}
+          </div>
         </div>
       </Section>
 
@@ -280,14 +285,21 @@ export function TradeForm({ initial, onSaved, onCancel }: Props) {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {field("priceAction", "Write as much as you need. The box grows as you type.", "md:col-span-2")}
           {field("sweep", "e.g. Price swept TP by a few pips, then reversed", "md:col-span-2")}
+          {field("afterExit", "e.g. Kept running another 2R, or reversed straight back", "md:col-span-2")}
         </div>
       </Section>
 
       <Section title="Discipline check">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label className="label">{fieldQuestion("doubt")}</label>
+            {seg("doubt", ["Yes", "No"], { Yes: "bg-sl text-white", No: "bg-tp text-white" })}
+          </div>
+          {f.doubt === "Yes" && field("doubtReason", "What made you doubt it?", "md:col-span-2")}
           {field("panicCut", "Yes or no, and what happened", "md:col-span-2")}
           {field("missedCut", "Yes or no, and what happened", "md:col-span-2")}
           {field("fomoEntry", "Yes or no, and what happened", "md:col-span-2")}
+          {field("ruleDeviation", "e.g. Took a half-size entry outside the plan", "md:col-span-2")}
           <div>
             <label className="label">{fieldQuestion("overtrade")}</label>
             {seg("overtrade", ["Yes", "No"], { Yes: "bg-sl text-white", No: "bg-tp text-white" })}

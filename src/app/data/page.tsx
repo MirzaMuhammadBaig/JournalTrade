@@ -249,6 +249,22 @@ function DataView() {
             </select>
           </div>
           <div>
+            <label className="label">A+ setup</label>
+            <select className="field" value={filters.aPlus ?? ""} onChange={(e) => setFilter("aPlus", e.target.value)}>
+              <option value="">All</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Doubt</label>
+            <select className="field" value={filters.doubt ?? ""} onChange={(e) => setFilter("doubt", e.target.value)}>
+              <option value="">All</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </div>
+          <div>
             <label className="label">Overtrade</label>
             <select className="field" value={filters.overtrade ?? ""} onChange={(e) => setFilter("overtrade", e.target.value)}>
               <option value="">All</option>
@@ -349,7 +365,7 @@ function DataView() {
 
       {rows.length > 0 && view === "table" && (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[1280px] text-left text-sm">
+          <table className="w-full min-w-[1440px] text-left text-sm">
             <thead className="bg-background text-[11px] uppercase tracking-wide text-muted">
               <tr>
                 <Th>#</Th>
@@ -362,12 +378,15 @@ function DataView() {
                 <Th>Liquidity</Th>
                 <Th>Convinced</Th>
                 <Th>Rating</Th>
+                <Th>A+</Th>
+                <Th>Doubt</Th>
                 <Th>Overtrade</Th>
                 <Th>Charts</Th>
                 <Th>R:R</Th>
                 <Th>Reached</Th>
                 <Th>Bias</Th>
                 <Th>SL place</Th>
+                <Th>SL size</Th>
                 <Th>Confirmation</Th>
                 <Th>Price action</Th>
                 <Th>Sweep</Th>
@@ -413,12 +432,15 @@ function DataView() {
                     <Td className="whitespace-nowrap" >
                       {t.ratingBefore == null && t.ratingAfter == null ? "—" : `${t.ratingBefore ?? "–"} → ${t.ratingAfter ?? "–"}`}
                     </Td>
+                    <Td className={t.aPlus ? "font-semibold text-tp" : ""}>{t.aPlus == null ? "—" : t.aPlus ? "Yes" : "No"}</Td>
+                    <Td className={t.doubt ? "font-medium text-be" : ""}>{t.doubt == null ? "—" : t.doubt ? "Yes" : "No"}</Td>
                     <Td className={t.overtrade ? "font-medium text-sl" : ""}>{t.overtrade == null ? "—" : t.overtrade ? "Yes" : "No"}</Td>
                     <Td>{t.charts.length ? t.charts.map((c) => c.tf).join(" ") : "—"}</Td>
                     <Td>{t.rr ?? "—"}</Td>
                     <Td>{t.rrReached ?? "—"}</Td>
                     <Td>{t.bias ?? "—"}</Td>
                     <Td className="max-w-[160px]"><div className={cell}>{t.slPlacement}</div></Td>
+                    <Td className="whitespace-nowrap">{t.slSize ?? "—"}</Td>
                     <Td className="max-w-[220px]"><div className={cell}>{t.confirmation}</div></Td>
                     <Td className="max-w-[320px]"><div className={cell}>{t.priceAction}</div></Td>
                     <Td className="max-w-[200px]"><div className={cell}>{t.sweep}</div></Td>

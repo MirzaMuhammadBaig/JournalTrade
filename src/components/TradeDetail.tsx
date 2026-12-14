@@ -55,6 +55,18 @@ function Field({ k, value, wide }: { k: keyof TradeInput; value: string | null; 
   );
 }
 
+/** A yes/no answer, coloured by whether "Yes" is the good outcome. */
+function YesNo({ k, value, yesIs }: { k: keyof TradeInput; value: boolean | null; yesIs: "good" | "bad" | "neutral" }) {
+  if (value == null) return null;
+  const tone = yesIs === "neutral" ? "text-foreground" : (value ? yesIs === "good" : yesIs === "bad") ? "text-tp" : "text-sl";
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium leading-snug text-muted">{fieldQuestion(k)}</dt>
+      <dd className={`mt-1 text-[15px] font-semibold ${tone}`}>{value ? "Yes" : "No"}</dd>
+    </div>
+  );
+}
+
 /** A small fact tile: label above, value large. */
 function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
   return (
@@ -123,6 +135,8 @@ export function TradeDetail({
               {t.direction}
             </span>
           )}
+          {t.aPlus === true && <span className="rounded-lg bg-tp/15 px-3 py-1.5 text-sm font-bold text-tp">A+ setup</span>}
+          {t.doubt === true && <span className="rounded-lg bg-be/15 px-3 py-1.5 text-sm font-semibold text-be">Had doubt</span>}
           {t.overtrade === true && <span className="rounded-lg bg-sl/15 px-3 py-1.5 text-sm font-semibold text-sl">Overtrade</span>}
         </div>
 
@@ -204,27 +218,43 @@ export function TradeDetail({
         </div>
       </Section>
 
-      <Section title="Setup" show={[t.slPlacement, t.confirmation, t.extraConfirmation, t.zone].some(filled)}>
+      <Section
+        title="Setup"
+        show={[t.slPlacement, t.slSize, t.confirmation, t.extraConfirmation, t.zone].some(filled) || t.aPlus != null}
+      >
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
           <Field k="slPlacement" value={t.slPlacement} />
+          <Field k="slSize" value={t.slSize} />
           <Field k="confirmation" value={t.confirmation} />
           <Field k="extraConfirmation" value={t.extraConfirmation} />
           <Field k="zone" value={t.zone} />
+          <YesNo k="aPlus" value={t.aPlus} yesIs="good" />
         </dl>
       </Section>
 
-      <Section title="Outcome" show={[t.priceAction, t.sweep].some(filled)}>
+      <Section title="Outcome" show={[t.priceAction, t.sweep, t.afterExit].some(filled)}>
         <dl className="space-y-4">
           <Field k="priceAction" value={t.priceAction} wide />
           <Field k="sweep" value={t.sweep} wide />
+          <Field k="afterExit" value={t.afterExit} wide />
         </dl>
       </Section>
 
-      <Section title="Discipline check" show={[t.panicCut, t.missedCut, t.fomoEntry, t.mistake].some(filled) || t.overtrade != null}>
+      <Section
+        title="Discipline check"
+        show={
+          [t.panicCut, t.missedCut, t.fomoEntry, t.mistake, t.doubtReason, t.ruleDeviation].some(filled) ||
+          t.overtrade != null ||
+          t.doubt != null
+        }
+      >
         <dl className="space-y-4">
+          <YesNo k="doubt" value={t.doubt} yesIs="bad" />
+          <Field k="doubtReason" value={t.doubtReason} wide />
           <Field k="panicCut" value={t.panicCut} wide />
           <Field k="missedCut" value={t.missedCut} wide />
           <Field k="fomoEntry" value={t.fomoEntry} wide />
+          <Field k="ruleDeviation" value={t.ruleDeviation} wide />
           {t.overtrade != null && (
             <div>
               <dt className="text-xs font-medium text-muted">{fieldQuestion("overtrade")}</dt>

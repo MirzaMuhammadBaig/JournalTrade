@@ -12,9 +12,9 @@ const SECTIONS: { title: string; keys: FieldKey[] }[] = [
   { title: "Before the trade", keys: ["bias", "conviction", "ratingBefore"] },
   { title: "Trade details", keys: ["entryTime", "exitTime", "direction", "liquidity", "rr", "rrReached"] },
   { title: "Market read", keys: ["strength4h", "volume4h", "strength1h", "volume1h", "strength5m", "volume5m"] },
-  { title: "Setup", keys: ["slPlacement", "confirmation", "extraConfirmation", "zone"] },
-  { title: "Outcome", keys: ["result", "ratingAfter", "priceAction", "sweep"] },
-  { title: "Discipline check", keys: ["panicCut", "missedCut", "fomoEntry", "overtrade", "mistake"] },
+  { title: "Setup", keys: ["slPlacement", "slSize", "confirmation", "extraConfirmation", "zone", "aPlus"] },
+  { title: "Outcome", keys: ["result", "ratingAfter", "priceAction", "sweep", "afterExit"] },
+  { title: "Discipline check", keys: ["doubt", "doubtReason", "panicCut", "missedCut", "fomoEntry", "overtrade", "ruleDeviation", "mistake"] },
   { title: "Notes", keys: ["notes"] },
 ];
 
@@ -88,6 +88,8 @@ export function filterSummary(filters: Record<string, string | undefined>): stri
     liquidity: "liquidity",
     conviction: "convinced by",
     overtrade: "overtrade",
+    aPlus: "A+ setup",
+    doubt: "doubt",
     ratingBeforeMin: "rating before at least",
     ratingAfterMin: "rating after at least",
     bias: "bias contains",

@@ -47,6 +47,8 @@ export function TradeChips({ t }: { t: Trade }) {
           /10
         </span>
       )}
+      {t.aPlus === true && <span className="rounded bg-tp/15 px-1.5 py-0.5 text-xs font-bold text-tp">A+</span>}
+      {t.doubt === true && <span className="rounded bg-be/15 px-1.5 py-0.5 text-xs font-semibold text-be">Doubt</span>}
       {t.overtrade === true && <span className="rounded bg-sl/15 px-1.5 py-0.5 text-xs font-semibold text-sl">Overtrade</span>}
       {t.rr != null && <span className="text-xs text-muted">R:R {t.rr}</span>}
       {t.rrReached != null && <span className="text-xs text-muted">reached {t.rrReached}R</span>}

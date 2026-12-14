@@ -45,6 +45,8 @@ export function applyFilters(trades: Trade[], f: TradeFilters): Trade[] {
     if (f.liquidity && t.liquidity !== f.liquidity) return false;
     if (f.conviction && t.conviction !== f.conviction) return false;
     if (f.overtrade && t.overtrade !== (f.overtrade === "Yes")) return false;
+    if (f.aPlus && t.aPlus !== (f.aPlus === "Yes")) return false;
+    if (f.doubt && t.doubt !== (f.doubt === "Yes")) return false;
     if (f.ratingBeforeMin && (t.ratingBefore ?? 0) < Number(f.ratingBeforeMin)) return false;
     if (f.ratingAfterMin && (t.ratingAfter ?? 0) < Number(f.ratingAfterMin)) return false;
     if (f.bias && !includes(t.bias, f.bias)) return false;
@@ -59,7 +61,7 @@ export function applyFilters(trades: Trade[], f: TradeFilters): Trade[] {
 
 export const FILTER_KEYS: (keyof TradeFilters)[] = [
   "year", "month", "week", "day", "date", "from", "to", "timeFrom", "timeTo",
-  "direction", "result", "liquidity", "conviction", "overtrade", "ratingBeforeMin", "ratingAfterMin",
+  "direction", "result", "liquidity", "conviction", "overtrade", "aPlus", "doubt", "ratingBeforeMin", "ratingAfterMin",
   "bias", "mistake", "q",
 ];
 

@@ -58,9 +58,11 @@ export const TRADE_FIELDS = [
   { key: "volume5m", column: "volume_5m", kind: "text", label: "Volume 5m", question: "Volume on the 5m" },
   // Setup
   { key: "slPlacement", column: "sl_placement", kind: "text", label: "SL Placement", question: "Where did you place your stop loss?" },
+  { key: "slSize", column: "sl_size", kind: "text", label: "SL Size", question: "How big was the stop loss?" },
   { key: "confirmation", column: "confirmation", kind: "text", label: "Confirmation", question: "What confirmation did you take?" },
   { key: "extraConfirmation", column: "extra_confirmation", kind: "text", label: "Extra Confirmation", question: "Did you take any extra confirmation?" },
   { key: "zone", column: "zone", kind: "text", label: "Zone", question: "Which zone did you trade from?" },
+  { key: "aPlus", column: "a_plus", kind: "bool", label: "A+ Setup", question: "Was this an A+ setup?" },
   // Outcome
   { key: "result", column: "result", kind: "enum", label: "Result", question: "Result", options: ["TP", "SL", "BE"] },
   {
@@ -85,6 +87,7 @@ export const TRADE_FIELDS = [
     label: "SL/TP Sweep",
     question: "Did price sweep your SL or TP? Did the market make a Faah?",
   },
+  { key: "afterExit", column: "after_exit", kind: "text", label: "After Exit", question: "After you exited, what did the market do?" },
   // Discipline check
   {
     key: "panicCut",
@@ -108,6 +111,15 @@ export const TRADE_FIELDS = [
     question: "Did you enter early and give in to FOMO?",
   },
   { key: "overtrade", column: "overtrade", kind: "bool", label: "Overtrade", question: "Did you overtrade?" },
+  { key: "doubt", column: "doubt", kind: "bool", label: "Doubt", question: "Did you have any doubt about this trade?" },
+  { key: "doubtReason", column: "doubt_reason", kind: "text", label: "Doubt Reason", question: "What made you doubt it?" },
+  {
+    key: "ruleDeviation",
+    column: "rule_deviation",
+    kind: "text",
+    label: "Special Rule / Deviation",
+    question: "Did you use a special rule, or step away from your plan?",
+  },
   { key: "mistake", column: "mistake", kind: "text", label: "What I Did Wrong", question: "What did you do wrong?" },
   { key: "notes", column: "notes", kind: "text", label: "Notes", question: "Notes" },
 ] as const satisfies readonly FieldDef[];
